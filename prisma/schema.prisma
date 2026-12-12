@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PinType {
+  UMKM
+  WISATA
+}
+
+enum ReportStatus {
+  BARU
+  DITINJAU
+  SELESAI
+}
+
+model Jorong {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  subtitle     String
+  headName     String
+  population   Int
+  elevation    String
+  focusArea    String
+  description  String   @db.Text
+  highlights   String[]
+  keyLandmarks String[]
+  lat          Float
+  lng          Float
+  imageUrl     String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model UmkmProduct {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  name        String
+  category    String
+  price       Int
+  unit        String         @default("pcs")
+  description String         @db.Text
+  artisanName String
+  jorong      String
+  address     String
+  whatsapp    String
+  lat         Float
+  lng         Float
+  imageUrl    String         @db.Text
+  featured    Boolean        @default(false)
+  status      ApprovalStatus @default(APPROVED)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model TourismSpot {
+  id              String         @id @default(cuid())
+  slug            String         @unique
+  name            String
+  category        String
+  jorong          String
+  description     String         @db.Text
+  fullStory       String         @db.Text
+  openHours       String
+  ticketInfo      String
+  address         String
+  contactWhatsapp String
+  lat             Float
+  lng             Float
+  imageUrl        String         @db.Text
+  facilities      String[]
+  highlights      String[]
+  status          ApprovalStatus @default(APPROVED)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model MapPinSubmission {
+  id            String         @id @default(cuid())
+  title         String
+  type          PinType
+  subCategory   String
+  jorong        String
+  description   String         @db.Text
+  address       String
+  whatsapp      String
+  priceOrTicket String         @default("")
+  submitterName String         @default("Warga Nagari")
+  lat           Float
+  lng           Float
+  imageUrl      String         @db.Text
+  status        ApprovalStatus @default(PENDING)
+  reviewNote    String?
+  linkedSlug    String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model PublicService {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  category     String
+  description  String   @db.Text
+  requirements String[]
+  processTime  String
+  fee          String
+  locationName String
+  jorong       String
+  phone        String
+  openHours    String
+  lat          Float
+  lng          Float
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model EvacuationPoint {
+  id            String   @id @default(cuid())
+  name          String
+  jorong        String
+  hazardTypes   String[]
+  capacity      Int
+  elevation     String
+  facilities    String[]
+  accessRoute   String   @db.Text
+  contactPerson String
+  lat           Float
+  lng           Float
+  status        String   @default("SIAGA")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model CitizenReport {
+  id             String       @id @default(cuid())
+  reporterName   String
+  phone          String
+  jorong         String
+  category       String
+  locationDetail String
+  description    String       @db.Text
+  imageUrl       String?      @db.Text
+  lat            Float?
+  lng            Float?
+  status         ReportStatus @default(BARU)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  role         String   @default("ADMIN_NAGARI")
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

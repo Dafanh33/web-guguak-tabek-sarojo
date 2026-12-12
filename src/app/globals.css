@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #FAF9F6;
+    color: #1C1917;
+  }
+
+  body {
+    background-color: #FAF9F6;
+    color: #1C1917;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Editorial thin Marawa accent rule */
+.marawa-rule {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #1C1917 0%,
+    #1C1917 33.33%,
+    #D97706 33.33%,
+    #D97706 66.66%,
+    #7F1D1D 66.66%,
+    #7F1D1D 100%
+  );
+}
+
+/* Custom Leaflet Editorial Popups */
+.leaflet-container {
+  font-family: var(--font-jakarta), system-ui, sans-serif !important;
+  background-color: #EDEAE1 !important;
+  z-index: 10;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 0.75rem !important;
+  border: 1px solid #E7E5E4 !important;
+  box-shadow: 0 12px 30px -8px rgba(28, 25, 23, 0.18) !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.leaflet-popup-content {
+  margin: 0 !important;
+  width: 280px !important;
+}
+
+.leaflet-popup-close-button {
+  color: #FAF9F6 !important;
+  background: rgba(28, 25, 23, 0.55) !important;
+  border-radius: 9999px !important;
+  width: 24px !important;
+  height: 24px !important;
+  top: 8px !important;
+  right: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+}
+
+.leaflet-popup-close-button:hover {
+  background: rgba(28, 25, 23, 0.85) !important;
+}
