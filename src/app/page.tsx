@@ -11,10 +11,17 @@ import {
   Building2,
   Sparkles,
   PhoneCall,
+  Sprout,
+  Radar,
 } from "lucide-react";
 import { getJorongs, getTourismSpots, getUmkmProducts } from "@/lib/data-store";
 import { formatRupiah } from "@/lib/utils";
 import { JorongExplorer } from "@/components/JorongExplorer";
+import {
+  BatikTanahLiekPattern,
+  GonjongRoofSilhouette,
+  SongketSectionDivider,
+} from "@/components/MinangHeritageOrnaments";
 
 export const dynamic = "force-dynamic";
 
@@ -59,25 +66,25 @@ export default async function HomePage() {
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
-                href="/peta"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-songket-gold hover:bg-songket text-white font-semibold text-sm shadow-lg transition-colors"
+                href="/drone-3d"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-songket-gold hover:bg-tanahLiek text-white font-semibold text-sm shadow-lg border border-amber-200/40 transition-colors"
               >
-                <MapPin className="w-4 h-4" />
-                Jelajahi Peta &amp; Titik Lokasi
+                <Radar className="w-4 h-4" />
+                Terbangkan Drone 3D Jelajah Wilayah
               </Link>
               <Link
-                href="/umkm"
+                href="/peta"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-emeraldNagari hover:bg-emeraldNagari-light text-white font-semibold text-sm border border-emerald-500/40 transition-colors"
               >
-                <Store className="w-4 h-4" />
-                Katalog Emas &amp; UMKM
+                <MapPin className="w-4 h-4" />
+                Peta Multi-Layer Nagari
               </Link>
               <Link
-                href="/wisata"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white/10 hover:bg-white/20 backdrop-blur-md text-white font-semibold text-sm border border-white/30 transition-colors"
+                href="/tani-lestari"
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-lg bg-white/10 hover:bg-white/20 backdrop-blur-md text-white font-semibold text-sm border border-white/30 transition-colors"
               >
-                <Mountain className="w-4 h-4" />
-                Wisata &amp; Eduwisata
+                <Sprout className="w-4 h-4 text-emerald-300" />
+                Lab Tani Lestari
               </Link>
             </div>
           </div>
@@ -122,14 +129,30 @@ export default async function HomePage() {
             </div>
           </div>
         </div>
+        {/* Siluet Atap Gonjong Rumah Gadang halus di kaki Hero */}
+        <GonjongRoofSilhouette
+          variant="hero"
+          className="absolute bottom-0 left-0 right-0 h-16 sm:h-24 z-10"
+        />
       </section>
 
+      {/* Pembatas Sulam Emas */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+        <SongketSectionDivider label="Tungku Tigo Sajarangan" />
+      </div>
+
       {/* 2. SAMBUTAN WALI NAGARI & STRUKTUR PEMERINTAHAN NAGARI */}
-      <section className="py-16 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="py-12 sm:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          {/* Editorial Sambutan Wali Nagari */}
-          <div className="lg:col-span-7 bg-white border border-stone-200 rounded-2xl p-7 sm:p-10 shadow-sm space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-stone-200">
+          {/* Editorial Sambutan Wali Nagari dengan Tekstur Batik Tanah Liek */}
+          <div className="relative lg:col-span-7 bg-white border border-songket/30 rounded-2xl p-7 sm:p-10 shadow-sm space-y-6 overflow-hidden">
+            <BatikTanahLiekPattern
+              id="sambutan-batik-tanah-liek"
+              tone="tanah"
+              opacity={0.075}
+              className="absolute inset-0"
+            />
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-stone-200">
               <div>
                 <div className="text-xs uppercase tracking-[0.2em] text-songket font-bold">
                   Sambutan Wali Nagari
@@ -146,14 +169,14 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <blockquote className="font-serif text-lg sm:text-xl text-emeraldNagari italic leading-relaxed border-l-4 border-songket-gold pl-5">
+            <blockquote className="relative z-10 font-serif text-lg sm:text-xl text-emeraldNagari italic leading-relaxed border-l-4 border-songket-gold pl-5">
               &ldquo;Assalamu&apos;alaikum warahmatullahi wabarakatuh. Salamaik datang di ruang
               digital resmi Nagari Guguak Tabek Sarojo — nagari yang menyatukan keahlian tempa
               emas, halusnya sulaman Bundo Kanduang, kesuburan lereng Singgalang, serta ketangguhan
               masyarakat pascabencana.&rdquo;
             </blockquote>
 
-            <div className="space-y-3 text-sm sm:text-base text-stone-700 leading-relaxed">
+            <div className="relative z-10 space-y-3 text-sm sm:text-base text-stone-700 leading-relaxed">
               <p>
                 Sebagai pintu gerbang Kecamatan IV Koto yang terhubung langsung dengan Kota
                 Bukittinggi melalui Jembatan Gantung bersejarah, Nagari Guguak Tabek Sarojo
@@ -170,7 +193,7 @@ export default async function HomePage() {
               </p>
             </div>
 
-            <div className="pt-4 border-t border-stone-200 flex flex-wrap items-center justify-between gap-4">
+            <div className="relative z-10 pt-4 border-t border-stone-200 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="font-serif font-bold text-paper-ink">Nasdi Azis</div>
                 <div className="text-xs text-paper-muted">Wali Nagari Guguak Tabek Sarojo</div>
@@ -251,6 +274,76 @@ export default async function HomePage() {
 
       {/* 3. INTERACTIVE 3 JORONG EXPLORER */}
       <JorongExplorer jorongs={jorongs} />
+
+      {/* 3B. EMPAT PILAR PROGRAM KERJA KKN-PPM UGM TAPAK KOTO */}
+      <section className="py-14 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <SongketSectionDivider label="4 Pilar Nagari Mandiri" className="mb-10" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <Link
+            href="/wisata"
+            className="group p-5 rounded-2xl bg-white border border-stone-200 hover:border-emeraldNagari hover:shadow-md transition-all space-y-2.5"
+          >
+            <div className="text-[11px] font-bold uppercase tracking-wider text-songket">
+              Pilar 1 · Nagari Terintegrasi
+            </div>
+            <h3 className="font-serif text-lg font-bold text-paper-ink group-hover:text-emeraldNagari">
+              Wisata, Agrowisata &amp; Buku Panduan Digital
+            </h3>
+            <p className="text-xs text-paper-muted leading-relaxed">
+              Peta objek wisata, jejaring pengelola lokal (Pokdarwis &amp; sanggar), serta buku
+              panduan perjalanan digital yang siap cetak.
+            </p>
+          </Link>
+
+          <Link
+            href="/umkm"
+            className="group p-5 rounded-2xl bg-white border border-stone-200 hover:border-songket hover:shadow-md transition-all space-y-2.5"
+          >
+            <div className="text-[11px] font-bold uppercase tracking-wider text-songket">
+              Pilar 2 · UMKM Naik Kelas
+            </div>
+            <h3 className="font-serif text-lg font-bold text-paper-ink group-hover:text-songket">
+              Kemitraan &amp; Hilirisasi Pertanian
+            </h3>
+            <p className="text-xs text-paper-muted leading-relaxed">
+              Pemetaan rantai pasok perajin emas, penyulam, dan etalase produk olahan pertanian
+              nagari langsung via WhatsApp.
+            </p>
+          </Link>
+
+          <Link
+            href="/siaga-bencana"
+            className="group p-5 rounded-2xl bg-white border border-stone-200 hover:border-marawa hover:shadow-md transition-all space-y-2.5"
+          >
+            <div className="text-[11px] font-bold uppercase tracking-wider text-marawa">
+              Pilar 3 · Nagari Siaga
+            </div>
+            <h3 className="font-serif text-lg font-bold text-paper-ink group-hover:text-marawa">
+              Zona Rawan &amp; Forum Dialog Warga
+            </h3>
+            <p className="text-xs text-paper-muted leading-relaxed">
+              Peta rawan bencana, garis jalur evakuasi, dan ruang musyawarah pemulihan pascabencana
+              bersama perangkat nagari.
+            </p>
+          </Link>
+
+          <Link
+            href="/tani-lestari"
+            className="group p-5 rounded-2xl bg-emeraldNagari text-white hover:bg-emeraldNagari-light shadow-sm transition-all space-y-2.5"
+          >
+            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+              Pilar 4 · Tani Lestari
+            </div>
+            <h3 className="font-serif text-lg font-bold text-white">
+              Peta Potensi Agro &amp; Lab Simulasi
+            </h3>
+            <p className="text-xs text-emerald-100/90 leading-relaxed">
+              Anatomi lahan &amp; tanaman interaktif, bedah sains 4 bidang (fisika, kimia, biologi,
+              matematika), serta animasi tanam–panen.
+            </p>
+          </Link>
+        </div>
+      </section>
 
       {/* 4. ETALASE SENTRA EMAS & UMKM UNGGULAN */}
       <section className="py-16 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

@@ -15,10 +15,16 @@ import {
   Crosshair,
   Search,
   Sparkles,
+  Sprout,
+  Radar,
 } from "lucide-react";
 import {
+  DRONE_CATEGORY_META,
   NAGARI_COORDS,
+  type AgroZoneItem,
+  type DroneMapPointItem,
   type EvacuationPointItem,
+  type HazardZoneItem,
   type TourismSpotItem,
   type UmkmProductItem,
 } from "@/lib/seed-data";
@@ -41,7 +47,7 @@ export interface PublicFacilityPin {
   lng: number;
 }
 
-type LayerKey = "umkm" | "wisata" | "publik" | "evakuasi";
+type LayerKey = "umkm" | "wisata" | "publik" | "evakuasi" | "agro" | "drone";
 
 interface UnifiedPin {
   id: string;
@@ -64,6 +70,9 @@ interface NagariInteractiveMapProps {
   initialWisata: TourismSpotItem[];
   initialFacilities: PublicFacilityPin[];
   initialEvacuations: EvacuationPointItem[];
+  initialDronePoints?: DroneMapPointItem[];
+  initialAgroZones?: AgroZoneItem[];
+  initialHazardZones?: HazardZoneItem[];
 }
 
 const LAYER_META: Record<
@@ -77,22 +86,34 @@ const LAYER_META: Record<
     borderClass: "border-songket",
   },
   wisata: {
-    label: "Wisata & Eduwisata",
+    label: "Wisata & Agrowisata",
     color: "#064E3B",
     bgClass: "bg-emeraldNagari text-white",
     borderClass: "border-emeraldNagari",
   },
   publik: {
-    label: "Fasilitas Publik & Sekolah",
+    label: "Fasilitas Publik",
     color: "#1E3A5F",
     bgClass: "bg-[#1E3A5F] text-white",
     borderClass: "border-[#1E3A5F]",
   },
   evakuasi: {
-    label: "Titik Evakuasi",
+    label: "Rawan & Evakuasi",
     color: "#7F1D1D",
     bgClass: "bg-marawa text-white",
     borderClass: "border-marawa",
+  },
+  agro: {
+    label: "Potensi Agro",
+    color: "#047857",
+    bgClass: "bg-[#047857] text-white",
+    borderClass: "border-[#047857]",
+  },
+  drone: {
+    label: "Titik Drone 3D",
+    color: "#78350F",
+    bgClass: "bg-tanahLiek text-white",
+    borderClass: "border-tanahLiek",
   },
 };
 
@@ -123,17 +144,25 @@ export default function NagariInteractiveMap({
   initialWisata,
   initialFacilities,
   initialEvacuations,
+  initialDronePoints = [],
+  initialAgroZones = [],
+  initialHazardZones = [],
 }: NagariInteractiveMapProps) {
   const [umkmList, setUmkmList] = useState(initialUmkm);
   const [wisataList, setWisataList] = useState(initialWisata);
   const [facilities] = useState(initialFacilities);
   const [evacuations] = useState(initialEvacuations);
+  const [dronePoints] = useState(initialDronePoints);
+  const [agroZones] = useState(initialAgroZones);
+  const [hazardZones] = useState(initialHazardZones);
 
   const [activeLayers, setActiveLayers] = useState<Record<LayerKey, boolean>>({
     umkm: true,
     wisata: true,
     publik: true,
     evakuasi: true,
+    agro: true,
+    drone: true,
   });
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPin, setSelectedPin] = useState<UnifiedPin | null>(null);
@@ -208,6 +237,20 @@ export default function NagariInteractiveMap({
       detailHref: "/siaga-bencana",
       lat: e.lat,
       lng: e.lng,
+    })),
+    ...dronePoints.map((d) => ({
+      id: `drone-${d.id}`,
+      layer: "drone" as const,
+      title: d.title,
+      subtitle: `${DRONE_CATEGORY_META[d.category].shortLabel} · ${Math.round(d.elevation)} mdpl`,
+      jorong: d.jorong,
+      description: d.description,
+      address: d.jorong,
+      badge: "Pemetaan Drone 3D",
+      detailHref: "/drone-3d",
+      phone: d.whatsapp,
+      lat: d.lat,
+      lng: d.lng,
     })),
   ];
 
@@ -287,11 +330,79 @@ export default function NagariInteractiveMap({
     };
   }, []);
 
-  // Sync markers whenever filter/search/selection changes
+  // Sync markers & multi-layer polygons whenever filter/search/selection changes
   useEffect(() => {
     const group = markersLayerRef.current;
     if (!group) return;
     group.clearLayers();
+
+    // Agro Zone Polygons (Tani Lestari)
+    if (activeLayers.agro) {
+      agroZones.forEach((az) => {
+        try {
+          const coords = JSON.parse(az.polygonCoords) as Array<[number, number]>;
+          if (coords.length >= 3) {
+            L.polygon(coords, {
+              color: "#047857",
+              weight: 2.2,
+              fillColor: "#10B981",
+              fillOpacity: 0.22,
+            })
+              .bindPopup(
+                `<div style="padding:12px;background:#FAF9F6;color:#1C1917;">
+                  <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#064E3B;">Zona Potensi Agro · ${az.jorong}</div>
+                  <div style="font-family:Georgia,serif;font-weight:700;font-size:14px;margin-top:2px;">${az.name}</div>
+                  <div style="font-size:11px;color:#57534E;margin-top:3px;">${az.commodity} · ${az.elevationMin}–${az.elevationMax} mdpl · pH ${az.soilPh}</div>
+                  <a href="/tani-lestari?zona=${az.slug}" style="display:block;text-align:center;margin-top:9px;background:#064E3B;color:#fff;font-size:11px;font-weight:600;padding:6px 10px;border-radius:6px;text-decoration:none;">
+                    Buka Lab Simulasi Tani Lestari
+                  </a>
+                </div>`
+              )
+              .addTo(group);
+          }
+        } catch {}
+      });
+    }
+
+    // Hazard Zone circles & dashed evacuation polylines (Nagari Siaga)
+    if (activeLayers.evakuasi) {
+      hazardZones.forEach((hz) => {
+        const hzColor =
+          hz.riskLevel === "TINGGI"
+            ? "#7F1D1D"
+            : hz.riskLevel === "SEDANG"
+            ? "#B45309"
+            : "#D97706";
+        L.circle([hz.lat, hz.lng], {
+          radius: hz.radiusMeters || 150,
+          color: hzColor,
+          weight: 2,
+          fillColor: hzColor,
+          fillOpacity: 0.14,
+        })
+          .bindPopup(
+            `<div style="padding:12px;background:#FAF9F6;color:#1C1917;">
+              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:${hzColor};">Zona Rawan (${hz.riskLevel})</div>
+              <div style="font-family:Georgia,serif;font-weight:700;font-size:13px;margin-top:2px;">${hz.name}</div>
+              <div style="font-size:11px;color:#57534E;margin-top:4px;">${hz.mitigationGuide}</div>
+              <a href="/siaga-bencana" style="display:block;text-align:center;margin-top:8px;background:#7F1D1D;color:#fff;font-size:11px;font-weight:600;padding:5px 8px;border-radius:6px;text-decoration:none;">Buka Siaga Bencana</a>
+            </div>`
+          )
+          .addTo(group);
+
+        try {
+          const route = JSON.parse(hz.evacRouteCoords) as Array<[number, number]>;
+          if (route.length >= 2) {
+            L.polyline(route, {
+              color: "#064E3B",
+              weight: 3.5,
+              dashArray: "7 5",
+              opacity: 0.85,
+            }).addTo(group);
+          }
+        } catch {}
+      });
+    }
 
     filteredPins.forEach((pin) => {
       const meta = LAYER_META[pin.layer];
@@ -331,7 +442,7 @@ export default function NagariInteractiveMap({
 
       marker.addTo(group);
     });
-  }, [filteredPins, selectedPin?.id]);
+  }, [filteredPins, selectedPin?.id, activeLayers.agro, activeLayers.evakuasi, agroZones, hazardZones]);
 
   // Clear draft marker when exiting pin pick mode
   useEffect(() => {
@@ -374,7 +485,11 @@ export default function NagariInteractiveMap({
                   ? Mountain
                   : key === "publik"
                   ? Building2
-                  : ShieldAlert;
+                  : key === "evakuasi"
+                  ? ShieldAlert
+                  : key === "agro"
+                  ? Sprout
+                  : Radar;
 
               return (
                 <button

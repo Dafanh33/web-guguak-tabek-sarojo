@@ -17,7 +17,14 @@ Fakta Kunci Nagari Guguak Tabek Sarojo:
   * UPTD Puskesmas IV Koto (IGD 24 Jam): 0752-625119
   * BPBD Kabupaten Agam: 0752-76395
   * Polsek IV Koto: 0752-625110
-- Fitur Peta Mandiri: Warga/pengrajin bisa menambahkan titik UMKM atau wisata baru di menu "Peta & Titik Lokasi" (/peta) via klik peta, GPS, atau link Google Maps, dilengkapi upload foto. Setelah disetujui Wali Nagari/Tim KKN, titik tampil di peta publik lengkap dengan tombol Rute Google Maps dan panduan klaim ke Google Maps resmi.
+- Fitur Peta Multi-Layer & Drone 3D:
+  * **Jelajah Drone 3D (/drone-3d):** Simulasi terbang bebas 3D tanpa batas wilayah melintasi Nagari Guguak Tabek Sarojo, Kecamatan IV Koto (Koto Gadang, Balingka, Sianok Anam Suku, Sungai Landia), Gunung Singgalang, Ngarai Sianok, hingga Kelok 44 & Danau Maninjau. Warga dapat menandai titik rawan bencana, agrowisata, mitra UMKM, atau zona potensi agro langsung dari udara ("Tandai Titik dari Udara").
+  * **Peta Multi-Layer (/peta):** Integrasi 4 pilar program kerja KKN-PPM UGM.
+- 4 Pilar Program Kerja KKN-PPM UGM Tapak Koto:
+  1. **Nagari Terintegrasi (/wisata):** Wisata, Agrowisata, Jejaring Pengelola Wisata (Pokdarwis & sanggar), serta Buku Panduan Wisata Digital siap unduh/cetak PDF.
+  2. **UMKM Naik Kelas (/umkm):** Pemetaan kemitraan rantai pasok (pemasok–perajin–mitra pasar) & filter produk hilirisasi pertanian nagari.
+  3. **Nagari Siaga (/siaga-bencana):** Peta zona rawan bencana, garis jalur evakuasi, dan Forum Dialog Warga Pascabencana.
+  4. **Tani Lestari (/tani-lestari):** Peta Potensi Agro & Lab Simulasi Ekosistem Pertanian interaktif (anatomi lahan & tanaman, bedah fisika/kimia/biologi/kalkulator matematika agronomi, serta animasi siklus tanam–panen–pascapanen).
 - Portal Kecamatan: https://tapakkoto.vercel.app.
 
 Jika ditanya di luar konteks nagari, arahkan dengan sopan kembali ke informasi seputar Nagari Guguak Tabek Sarojo.`;
@@ -39,6 +46,14 @@ function buildLocalFallbackReply(message: string): string {
 
   if (q.includes("wisata") || q.includes("jembatan") || q.includes("trekking") || q.includes("sawah") || q.includes("singgalang") || q.includes("kuliner") || q.includes("pemandu")) {
     return `Ada 4 destinasi unggulan yang wajib Sanak kunjungi di Nagari Guguak Tabek Sarojo:\n\n1. **Jembatan Gantung Guguak Tabek Sarojo – Bukittinggi** (Jorong Guguak Randah — spot kabut pagi terbaik).\n2. **Wisata Edukasi Sentra Perajin Emas & Sulaman Tradisional** (belajar menempa emas & menyulam langsung bersama perajin).\n3. **Jalur Trekking Sawah & Panorama Gunung Singgalang** (Jorong Guguak Tinggi, udara sejuk ±955 mdpl).\n4. **Wisata Kuliner Pasar Pakan Sinayan** (dakak-dakak hangat & jajanan khas nagari).\n\nBuka halaman **Wisata & Budaya (/wisata)** untuk navigasi Google Maps dan reservasi pemandu lokal Pokdarwis.`;
+  }
+
+  if (q.includes("drone") || q.includes("3d") || q.includes("maninjau") || q.includes("balingka") || q.includes("koto gadang")) {
+    return `Sanak bisa menerbangkan simulasi **Jelajah Drone 3D (/drone-3d)** tanpa batas wilayah! Dari Guguak Tabek Sarojo, Sanak bebas terbang ke Koto Gadang, Sianok Anam Suku, Balingka, Sungai Landia, Gunung Singgalang, Ngarai Sianok, hingga Kelok 44 & Danau Maninjau.\n\nGunakan **WASD**, **Q/E**, **Panah**, atau **Joystick Virtual** di layar sentuh. Klik **"Tandai Titik dari Udara"** untuk langsung menyimpan titik rawan bencana, agrowisata, mitra UMKM, atau potensi agro beserta elevasi \`mdpl\` aktual!`;
+  }
+
+  if (q.includes("tani") || q.includes("agro") || q.includes("simulasi") || q.includes("ph") || q.includes("kalkulator") || q.includes("poc")) {
+    return `Buka menu **Tani Lestari (/tani-lestari)** untuk mengakses Peta Potensi Agro & **Lab Simulasi Ekosistem Pertanian**! Sanak dapat mengklik zona lahan (Kopi Lereng Singgalang, Hortikultura, Padi Sawah, Demplot POC), membedah 4 bidang sains (**Fisika Lereng**, **Kimia & pH Tanah**, **Biologi & Hama**, **Kalkulator Matematika Agronomi**), serta memutar animasi siklus tanam hingga pascapanen.`;
   }
 
   if (q.includes("peta") || q.includes("pin") || q.includes("titik") || q.includes("google maps") || q.includes("daftar") || q.includes("tambah lokasi")) {

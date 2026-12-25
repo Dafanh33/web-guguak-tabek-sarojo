@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { JorongItem } from "@/lib/seed-data";
 import { buildGoogleMapsDirectionsUrl } from "@/lib/utils";
+import { MinangCornerFrame, BatikTanahLiekPattern } from "./MinangHeritageOrnaments";
 
 interface JorongExplorerProps {
   jorongs: JorongItem[];
@@ -92,8 +93,9 @@ export function JorongExplorer({ jorongs }: JorongExplorerProps) {
           })}
         </div>
 
-        {/* Detailed Editorial Card */}
-        <div className="bg-paper border border-stone-200 rounded-2xl overflow-hidden shadow-sm grid grid-cols-1 lg:grid-cols-12">
+        {/* Detailed Editorial Card with Ukiran Tiang Corner Frame */}
+        <div className="relative bg-paper border border-songket/35 rounded-2xl overflow-hidden shadow-sm grid grid-cols-1 lg:grid-cols-12">
+          <MinangCornerFrame color="#B45309" size={30} />
           <div className="lg:col-span-5 relative min-h-[280px] sm:min-h-[340px]">
             <img
               src={active.imageUrl}
@@ -110,8 +112,14 @@ export function JorongExplorer({ jorongs }: JorongExplorerProps) {
             </div>
           </div>
 
-          <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-6">
-            <div className="space-y-4">
+          <div className="relative lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-6 overflow-hidden">
+            <BatikTanahLiekPattern
+              id="jorong-batik-bg"
+              tone="tanah"
+              opacity={0.055}
+              className="absolute inset-0"
+            />
+            <div className="relative z-10 space-y-4">
               {/* Quick metrics */}
               <div className="grid grid-cols-3 gap-3 pb-4 border-b border-stone-200">
                 <div>
@@ -184,7 +192,7 @@ export function JorongExplorer({ jorongs }: JorongExplorerProps) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-stone-200">
+            <div className="relative z-10 flex flex-wrap items-center gap-3 pt-4 border-t border-stone-200">
               <Link
                 href="/peta"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emeraldNagari hover:bg-emeraldNagari-light text-white text-sm font-semibold transition-colors"

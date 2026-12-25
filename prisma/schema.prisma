@@ -24,6 +24,25 @@ enum ReportStatus {
   SELESAI
 }
 
+enum DroneCategory {
+  RAWAN_BENCANA
+  AGROWISATA
+  MITRA_UMKM
+  ZONA_AGRO
+}
+
+enum RiskLevel {
+  TINGGI
+  SEDANG
+  WASPADA
+}
+
+enum DialogStatus {
+  TERBUKA
+  DITINDAKLANJUTI
+  TERLAKSANA
+}
+
 model Jorong {
   id           String   @id @default(cuid())
   slug         String   @unique
@@ -59,6 +78,7 @@ model UmkmProduct {
   lng         Float
   imageUrl    String         @db.Text
   featured    Boolean        @default(false)
+  isAgroBased Boolean        @default(false)
   status      ApprovalStatus @default(APPROVED)
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
@@ -167,4 +187,114 @@ model AdminUser {
   passwordHash String
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model DroneMapPoint {
+  id           String         @id @default(cuid())
+  title        String
+  category     DroneCategory
+  jorong       String
+  description  String         @db.Text
+  elevation    Float          @default(930)
+  lat          Float
+  lng          Float
+  reporterName String         @default("Tim Pemetaan Nagari")
+  whatsapp     String         @default("")
+  status       ApprovalStatus @default(APPROVED)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model TourismStakeholder {
+  id                String   @id @default(cuid())
+  name              String
+  role              String
+  organizationType  String
+  jorong            String
+  focusArea         String
+  description       String   @db.Text
+  collaborationWith String
+  whatsapp          String
+  lat               Float
+  lng               Float
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model UmkmPartnership {
+  id                String   @id @default(cuid())
+  umkmName          String
+  sector            String
+  jorong            String
+  supplierName      String
+  supplierRole      String
+  marketPartner     String
+  marketRole        String
+  valueChainSummary String   @db.Text
+  whatsapp          String
+  lat               Float
+  lng               Float
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model HazardZone {
+  id              String    @id @default(cuid())
+  name            String
+  hazardType      String
+  riskLevel       RiskLevel @default(SEDANG)
+  jorong          String
+  description     String    @db.Text
+  mitigationGuide String    @db.Text
+  lat             Float
+  lng             Float
+  radiusMeters    Int       @default(180)
+  evacRouteCoords String    @db.Text
+  targetEvacName  String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model CommunityDialog {
+  id               String       @id @default(cuid())
+  topic            String
+  authorName       String
+  authorRole       String       @default("Warga Nagari")
+  jorong           String
+  message          String       @db.Text
+  officialResponse String?      @db.Text
+  status           DialogStatus @default(TERBUKA)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model AgroZone {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  commodity       String
+  jorong          String
+  elevationMin    Int
+  elevationMax    Int
+  centerLat       Float
+  centerLng       Float
+  areaHectares    Float
+  soilType        String
+  soilPh          Float
+  organicMatter   Float
+  rainfallOptimal String
+  slopeDeg        Float
+  polygonCoords   String   @db.Text
+  spacingRowCm    Int
+  spacingColCm    Int
+  yieldPerPlantKg Float
+  pricePerKg      Int
+  costPerHa       Int
+  cycleDays       Int
+  description     String   @db.Text
+  pestsJson       String   @db.Text
+  phasesJson      String   @db.Text
+  linkedUmkmSlug  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }

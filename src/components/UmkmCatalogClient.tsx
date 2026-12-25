@@ -14,14 +14,21 @@ import {
   X,
   ArrowRight,
   Navigation,
+  Sprout,
+  Handshake,
 } from "lucide-react";
-import { UMKM_CATEGORIES, type UmkmProductItem } from "@/lib/seed-data";
+import {
+  UMKM_CATEGORIES,
+  type UmkmPartnershipItem,
+  type UmkmProductItem,
+} from "@/lib/seed-data";
 import {
   buildGoogleMapsDirectionsUrl,
   buildWhatsappUrl,
   formatRupiah,
 } from "@/lib/utils";
 import { SubmitLocationModal } from "./SubmitLocationModal";
+import { SongketSectionDivider } from "./MinangHeritageOrnaments";
 
 interface CartEntry {
   product: UmkmProductItem;
@@ -30,9 +37,13 @@ interface CartEntry {
 
 interface UmkmCatalogClientProps {
   initialProducts: UmkmProductItem[];
+  partnerships: UmkmPartnershipItem[];
 }
 
-export function UmkmCatalogClient({ initialProducts }: UmkmCatalogClientProps) {
+export function UmkmCatalogClient({
+  initialProducts,
+  partnerships,
+}: UmkmCatalogClientProps) {
   const [products] = useState<UmkmProductItem[]>(initialProducts);
   const [selectedCategory, setSelectedCategory] = useState<string>("Semua");
   const [search, setSearch] = useState("");
@@ -44,7 +55,11 @@ export function UmkmCatalogClient({ initialProducts }: UmkmCatalogClientProps) {
 
   const filtered = products.filter((p) => {
     const matchCat =
-      selectedCategory === "Semua" || p.category === selectedCategory;
+      selectedCategory === "Semua"
+        ? true
+        : selectedCategory === "Hilirisasi Pertanian Nagari"
+        ? Boolean(p.isAgroBased) || p.category === "Pertanian & Olahan"
+        : p.category === selectedCategory;
     const q = search.trim().toLowerCase();
     const matchSearch =
       !q ||
@@ -126,19 +141,25 @@ export function UmkmCatalogClient({ initialProducts }: UmkmCatalogClientProps) {
       <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
-            {["Semua", ...UMKM_CATEGORIES].map((cat) => {
+            {["Semua", "Hilirisasi Pertanian Nagari", ...UMKM_CATEGORIES].map((cat) => {
               const active = selectedCategory === cat;
+              const isAgro = cat === "Hilirisasi Pertanian Nagari";
               return (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
                     active
-                      ? "bg-emeraldNagari text-white border-emeraldNagari"
+                      ? isAgro
+                        ? "bg-tanahLiek text-white border-tanahLiek"
+                        : "bg-emeraldNagari text-white border-emeraldNagari"
+                      : isAgro
+                      ? "bg-tanahLiek-soft text-tanahLiek border-songket/40 hover:bg-amber-100"
                       : "bg-paper text-stone-700 border-stone-200 hover:border-emeraldNagari/50"
                   }`}
                 >
+                  {isAgro && <Sprout className="w-3.5 h-3.5" />}
                   {cat}
                 </button>
               );
@@ -424,6 +445,101 @@ export function UmkmCatalogClient({ initialProducts }: UmkmCatalogClientProps) {
           </div>
         </div>
       )}
+
+      <SongketSectionDivider label="Peta Kemitraan & Rantai Pasok" className="pt-4" />
+
+      {/* Pemetaan Kemitraan UMKM (UMKM Partnership Mapping) */}
+      <section className="space-y-5">
+        <div className="max-w-3xl space-y-1.5">
+          <div className="text-xs font-bold uppercase tracking-[0.2em] text-tanahLiek inline-flex items-center gap-1.5">
+            <Handshake className="w-4 h-4 text-songket" />
+            UMKM Partnership Mapping · Pilar 2
+          </div>
+          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-paper-ink">
+            Jejaring Kemitraan Bahan Baku hingga Mitra Pasar
+          </h2>
+          <p className="text-sm text-paper-muted">
+            Visualisasi alur kemitraan yang menghubungkan pemasok lokal, perajin &amp; pengolah
+            UMKM Nagari Guguak Tabek Sarojo, serta mitra pemasaran regional.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {partnerships.map((prt) => (
+            <div
+              key={prt.id}
+              className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="px-2.5 py-0.5 rounded-full bg-songket-light text-songket font-bold">
+                  {prt.sector}
+                </span>
+                <span className="text-paper-muted">{prt.jorong}</span>
+              </div>
+
+              {/* 3-Node Value Chain Flow */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-stretch">
+                <div className="p-3 rounded-xl bg-tanahLiek-soft/70 border border-tanahLiek/25 text-xs">
+                  <div className="text-[10px] font-bold uppercase text-tanahLiek">
+                    1. Pemasok Bahan
+                  </div>
+                  <div className="font-semibold text-paper-ink mt-1 leading-snug">
+                    {prt.supplierName}
+                  </div>
+                  <div className="text-[11px] text-paper-muted mt-1">{prt.supplierRole}</div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-emeraldNagari text-white text-xs">
+                  <div className="text-[10px] font-bold uppercase text-amber-300">
+                    2. Perajin / Pengolah
+                  </div>
+                  <div className="font-serif font-bold mt-1 leading-snug">
+                    {prt.umkmName}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-paper-warm border border-emeraldNagari/30 text-xs">
+                  <div className="text-[10px] font-bold uppercase text-emeraldNagari">
+                    3. Mitra Pasar
+                  </div>
+                  <div className="font-semibold text-paper-ink mt-1 leading-snug">
+                    {prt.marketPartner}
+                  </div>
+                  <div className="text-[11px] text-paper-muted mt-1">{prt.marketRole}</div>
+                </div>
+              </div>
+
+              <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
+                {prt.valueChainSummary}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-100">
+                <a
+                  href={buildWhatsappUrl(
+                    prt.whatsapp,
+                    `Assalamu'alaikum, saya tertarik menjalin kemitraan/pemesanan dengan ${prt.umkmName}.`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emeraldNagari hover:bg-emeraldNagari-light text-white text-xs font-semibold"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  Jalin Kemitraan via WA
+                </a>
+                <a
+                  href={buildGoogleMapsDirectionsUrl(prt.lat, prt.lng)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-stone-300 bg-paper text-xs font-semibold hover:bg-stone-100"
+                >
+                  <Navigation className="w-3.5 h-3.5 text-songket" />
+                  Titik Lokasi
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Modal Tambah UMKM Mandiri */}
       <SubmitLocationModal

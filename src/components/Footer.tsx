@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { MapPin, Phone, ArrowUpRight, ShieldAlert, Compass } from "lucide-react";
+import { GonjongRoofSilhouette } from "./MinangHeritageOrnaments";
 
 export function Footer() {
   return (
-    <footer className="bg-[#171513] text-stone-300 border-t-4 border-songket mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <footer className="relative bg-[#171513] text-stone-300 mt-20">
+      {/* Siluet Arsitektural Atap Gonjong Rumah Gadang */}
+      <div className="-mt-12 sm:-mt-16 w-full overflow-hidden leading-none pointer-events-none select-none">
+        <GonjongRoofSilhouette variant="footer" className="h-14 sm:h-20 block" />
+      </div>
+      <div className="border-t-2 border-songket/70 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Kolom 1: Identitas */}
           <div className="space-y-4">
@@ -39,8 +44,18 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/drone-3d" className="text-amber-300 hover:text-white font-medium transition-colors">
+                  Simulasi Jelajah Drone 3D (Agam &amp; IV Koto)
+                </Link>
+              </li>
+              <li>
                 <Link href="/peta" className="hover:text-amber-300 transition-colors">
-                  Peta Interaktif & Penitikan Lokasi
+                  Peta Multi-Layer &amp; Penitikan Lokasi
+                </Link>
+              </li>
+              <li>
+                <Link href="/tani-lestari" className="hover:text-amber-300 transition-colors">
+                  Tani Lestari &amp; Lab Simulasi Agro
                 </Link>
               </li>
               <li>

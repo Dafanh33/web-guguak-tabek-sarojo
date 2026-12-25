@@ -1,3 +1,5 @@
+export * from "./pillars-seed-data";
+
 export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type PinType = "UMKM" | "WISATA";
 export type ReportStatus = "BARU" | "DITINJAU" | "SELESAI";
@@ -35,6 +37,7 @@ export interface UmkmProductItem {
   lng: number;
   imageUrl: string;
   featured: boolean;
+  isAgroBased?: boolean;
   status: ApprovalStatus;
   createdAt: string;
 }
@@ -148,6 +151,7 @@ export const UMKM_CATEGORIES = [
 export const TOURISM_CATEGORIES = [
   "Wisata Alam & Panorama",
   "Eduwisata Budaya & Kerajinan",
+  "Agrowisata & Kebun Edukasi",
   "Wisata Kuliner & Pasar",
 ] as const;
 
@@ -293,6 +297,7 @@ export const SEED_UMKM_PRODUCTS: UmkmProductItem[] = [
     lng: 100.3599,
     imageUrl: "/images/kuliner-pakan-sinayan.jpg",
     featured: true,
+    isAgroBased: true,
     status: "APPROVED",
     createdAt: "2026-10-03T08:00:00.000Z",
   },
@@ -313,6 +318,7 @@ export const SEED_UMKM_PRODUCTS: UmkmProductItem[] = [
     lng: 100.3591,
     imageUrl: "/images/kuliner-pakan-sinayan.jpg",
     featured: false,
+    isAgroBased: true,
     status: "APPROVED",
     createdAt: "2026-10-04T08:00:00.000Z",
   },
@@ -333,6 +339,7 @@ export const SEED_UMKM_PRODUCTS: UmkmProductItem[] = [
     lng: 100.3555,
     imageUrl: "/images/wisata-sawah-singgalang.jpg",
     featured: true,
+    isAgroBased: true,
     status: "APPROVED",
     createdAt: "2026-10-05T08:00:00.000Z",
   },
@@ -393,6 +400,7 @@ export const SEED_UMKM_PRODUCTS: UmkmProductItem[] = [
     lng: 100.3574,
     imageUrl: "/images/pakan-sinayan.jpg",
     featured: false,
+    isAgroBased: true,
     status: "APPROVED",
     createdAt: "2026-10-08T08:00:00.000Z",
   },
@@ -415,6 +423,27 @@ export const SEED_UMKM_PRODUCTS: UmkmProductItem[] = [
     featured: false,
     status: "APPROVED",
     createdAt: "2026-10-09T08:00:00.000Z",
+  },
+  {
+    id: "umkm-10",
+    slug: "sambal-lado-hijau-sayur-organik-sarojo",
+    name: "Sambal Lado Hijau & Sayur Organik Kemas Lereng Guguak",
+    category: "Pertanian & Olahan",
+    price: 35000,
+    unit: "toples 200g",
+    description:
+      "Olahan cabai hijau keriting dan tomat segar hasil budidaya organik tanpa pestisida kimia di dataran tinggi Jorong Guguak Tinggi. Diproduksi higienis tanpa bahan pengawet sebagai hilirisasi panen petani nagari.",
+    artisanName: "Kelompok Wanita Tani Harapan Guguak",
+    jorong: "Jorong Guguak Tinggi",
+    address: "Jl. Kebun Sayur No. 7, Jorong Guguak Tinggi",
+    whatsapp: "6285364123378",
+    lat: -0.3159,
+    lng: 100.3548,
+    imageUrl: "/images/pakan-sinayan.jpg",
+    featured: false,
+    isAgroBased: true,
+    status: "APPROVED",
+    createdAt: "2026-10-10T08:00:00.000Z",
   },
 ];
 
@@ -542,6 +571,37 @@ export const SEED_TOURISM_SPOTS: TourismSpotItem[] = [
     ],
     status: "APPROVED",
     createdAt: "2026-10-04T08:00:00.000Z",
+  },
+  {
+    id: "wisata-5",
+    slug: "agrowisata-kebun-kopi-hortikultura-guguak-tinggi",
+    name: "Agrowisata Kebun Kopi & Hortikultura Lereng Guguak Tinggi",
+    category: "Agrowisata & Kebun Edukasi",
+    jorong: "Jorong Guguak Tinggi",
+    description:
+      "Pengalaman memetik ceri kopi merah, mengenal budidaya sayuran organik ramah lingkungan, dan melihat langsung pengolahan Pupuk Organik Cair (POC) bersama petani lereng Gunung Singgalang.",
+    fullStory:
+      "Berada pada ketinggian 950–1.050 mdpl, kawasan kebun rakyat Jorong Guguak Tinggi memadukan wisata edukasi pertanian berkelanjutan dengan lanskap sejuk Gunung Singgalang. Pengunjung diajak memahami filosofi tanah andosol vulkanik, mencicipi seduhan kopi segar di pondok kayu, serta membawa pulang hasil panen dan olahan warga.",
+    openHours: "Selasa – Minggu, 07.30 – 16.30 WIB",
+    ticketInfo: "Paket Edukasi Kebun & Seduh Kopi Rp 45.000/orang",
+    address: "Kawasan Lereng Atas, Jorong Guguak Tinggi",
+    contactWhatsapp: "6281266198234",
+    lat: -0.3178,
+    lng: 100.3552,
+    imageUrl: "/images/wisata-sawah-singgalang.jpg",
+    facilities: [
+      "Demplot edukasi Pupuk Organik Cair (POC)",
+      "Pondok seduh kopi & istirahat tamu",
+      "Pemandu petani lokal & tim Tani Lestari",
+      "Paket petik sayuran segar musiman",
+    ],
+    highlights: [
+      "Belajar pertanian berkelanjutan langsung di lahan vulkanik Singgalang",
+      "Tersambung dengan Lab Simulasi Interaktif Tani Lestari",
+      "Menikmati udara pegunungan dan panorama terbuka Agam",
+    ],
+    status: "APPROVED",
+    createdAt: "2026-10-05T08:00:00.000Z",
   },
 ];
 

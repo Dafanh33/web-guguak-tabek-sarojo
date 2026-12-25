@@ -5,20 +5,40 @@ import {
   getPublicServices,
   getEvacuationPoints,
   getJorongs,
+  getDronePoints,
+  getTourismStakeholders,
+  getUmkmPartnerships,
+  getHazardZones,
+  getAgroZones,
 } from "@/lib/data-store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [umkm, wisata, services, evacuations, jorongs] = await Promise.all([
+  const [
+    umkm,
+    wisata,
+    services,
+    evacuations,
+    jorongs,
+    dronePoints,
+    stakeholders,
+    partnerships,
+    hazardZones,
+    agroZones,
+  ] = await Promise.all([
     getUmkmProducts({ includeAll: false }),
     getTourismSpots({ includeAll: false }),
     getPublicServices(),
     getEvacuationPoints(),
     getJorongs(),
+    getDronePoints(),
+    getTourismStakeholders(),
+    getUmkmPartnerships(),
+    getHazardZones(),
+    getAgroZones(),
   ]);
 
-  // Deduplicate public facility pins by locationName
   const seenFacilities = new Set<string>();
   const publicFacilities = services
     .filter((s) => {
@@ -44,5 +64,10 @@ export async function GET() {
     publicFacilities,
     evacuations,
     jorongs,
+    dronePoints,
+    stakeholders,
+    partnerships,
+    hazardZones,
+    agroZones,
   });
 }

@@ -1,0 +1,36 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAdminSession } from "@/lib/auth";
+import { deleteDronePoint, updateDronePoint } from "@/lib/data-store";
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Akses admin diperlukan." }, { status: 401 });
+  }
+  const { id } = await context.params;
+  const body = await req.json();
+  const updated = await updateDronePoint(id, body);
+  if (!updated) {
+    return NextResponse.json({ error: "Titik udara tidak ditemukan." }, { status: 404 });
+  }
+  return NextResponse.json({ point: updated });
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Akses admin diperlukan." }, { status: 401 });
+  }
+  const { id } = await context.params;
+  const ok = await deleteDronePoint(id);
+  if (!ok) {
+    return NextResponse.json({ error: "Titik udara tidak ditemukan." }, { status: 404 });
+  }
+  return NextResponse.json({ ok: true });
+}

@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
     const lng = Number(body.lng ?? 100.3595);
     const imageUrl = String(body.imageUrl || "/images/perajin-emas.jpg").trim();
     const featured = Boolean(body.featured);
+    const isAgroBased = Boolean(body.isAgroBased);
 
     if (!name || !description || !artisanName) {
       return NextResponse.json(
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
       lng,
       imageUrl,
       featured,
+      isAgroBased,
       status: "APPROVED",
     });
 

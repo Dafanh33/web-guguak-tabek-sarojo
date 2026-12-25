@@ -7,6 +7,12 @@ import {
   SEED_PUBLIC_SERVICES,
   SEED_EVACUATION_POINTS,
   SEED_CITIZEN_REPORTS,
+  SEED_DRONE_POINTS,
+  SEED_STAKEHOLDERS,
+  SEED_PARTNERSHIPS,
+  SEED_HAZARD_ZONES,
+  SEED_COMMUNITY_DIALOGS,
+  SEED_AGRO_ZONES,
 } from "../src/lib/seed-data";
 import { getDefaultAdminSeed } from "../src/lib/data-store";
 
@@ -53,7 +59,7 @@ async function main() {
   for (const product of SEED_UMKM_PRODUCTS) {
     await prisma.umkmProduct.upsert({
       where: { slug: product.slug },
-      update: {},
+      update: { isAgroBased: Boolean(product.isAgroBased) },
       create: {
         slug: product.slug,
         name: product.name,
@@ -69,6 +75,7 @@ async function main() {
         lng: product.lng,
         imageUrl: product.imageUrl,
         featured: product.featured,
+        isAgroBased: Boolean(product.isAgroBased),
         status: product.status,
       },
     });
@@ -185,6 +192,124 @@ async function main() {
     update: {},
     create: adminSeed,
   });
+
+  if ((await prisma.droneMapPoint.count()) === 0) {
+    await prisma.droneMapPoint.createMany({
+      data: SEED_DRONE_POINTS.map((d) => ({
+        title: d.title,
+        category: d.category,
+        jorong: d.jorong,
+        description: d.description,
+        elevation: d.elevation,
+        lat: d.lat,
+        lng: d.lng,
+        reporterName: d.reporterName,
+        whatsapp: d.whatsapp,
+        status: d.status,
+      })),
+    });
+  }
+
+  if ((await prisma.tourismStakeholder.count()) === 0) {
+    await prisma.tourismStakeholder.createMany({
+      data: SEED_STAKEHOLDERS.map((s) => ({
+        name: s.name,
+        role: s.role,
+        organizationType: s.organizationType,
+        jorong: s.jorong,
+        focusArea: s.focusArea,
+        description: s.description,
+        collaborationWith: s.collaborationWith,
+        whatsapp: s.whatsapp,
+        lat: s.lat,
+        lng: s.lng,
+      })),
+    });
+  }
+
+  if ((await prisma.umkmPartnership.count()) === 0) {
+    await prisma.umkmPartnership.createMany({
+      data: SEED_PARTNERSHIPS.map((p) => ({
+        umkmName: p.umkmName,
+        sector: p.sector,
+        jorong: p.jorong,
+        supplierName: p.supplierName,
+        supplierRole: p.supplierRole,
+        marketPartner: p.marketPartner,
+        marketRole: p.marketRole,
+        valueChainSummary: p.valueChainSummary,
+        whatsapp: p.whatsapp,
+        lat: p.lat,
+        lng: p.lng,
+      })),
+    });
+  }
+
+  if ((await prisma.hazardZone.count()) === 0) {
+    await prisma.hazardZone.createMany({
+      data: SEED_HAZARD_ZONES.map((h) => ({
+        name: h.name,
+        hazardType: h.hazardType,
+        riskLevel: h.riskLevel,
+        jorong: h.jorong,
+        description: h.description,
+        mitigationGuide: h.mitigationGuide,
+        lat: h.lat,
+        lng: h.lng,
+        radiusMeters: h.radiusMeters,
+        evacRouteCoords: h.evacRouteCoords,
+        targetEvacName: h.targetEvacName,
+      })),
+    });
+  }
+
+  if ((await prisma.communityDialog.count()) === 0) {
+    await prisma.communityDialog.createMany({
+      data: SEED_COMMUNITY_DIALOGS.map((d) => ({
+        topic: d.topic,
+        authorName: d.authorName,
+        authorRole: d.authorRole,
+        jorong: d.jorong,
+        message: d.message,
+        officialResponse: d.officialResponse ?? null,
+        status: d.status,
+      })),
+    });
+  }
+
+  for (const agro of SEED_AGRO_ZONES) {
+    await prisma.agroZone.upsert({
+      where: { slug: agro.slug },
+      update: {},
+      create: {
+        slug: agro.slug,
+        name: agro.name,
+        commodity: agro.commodity,
+        jorong: agro.jorong,
+        elevationMin: agro.elevationMin,
+        elevationMax: agro.elevationMax,
+        centerLat: agro.centerLat,
+        centerLng: agro.centerLng,
+        areaHectares: agro.areaHectares,
+        soilType: agro.soilType,
+        soilPh: agro.soilPh,
+        organicMatter: agro.organicMatter,
+        rainfallOptimal: agro.rainfallOptimal,
+        slopeDeg: agro.slopeDeg,
+        polygonCoords: agro.polygonCoords,
+        spacingRowCm: agro.spacingRowCm,
+        spacingColCm: agro.spacingColCm,
+        yieldPerPlantKg: agro.yieldPerPlantKg,
+        pricePerKg: agro.pricePerKg,
+        costPerHa: agro.costPerHa,
+        cycleDays: agro.cycleDays,
+        description: agro.description,
+        pestsJson: agro.pestsJson,
+        phasesJson: agro.phasesJson,
+        linkedUmkmSlug: agro.linkedUmkmSlug ?? null,
+      },
+    });
+  }
 
   console.log("Seeding selesai!");
 }

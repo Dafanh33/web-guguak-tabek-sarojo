@@ -7,11 +7,13 @@ import { Menu, X, ShieldCheck } from "lucide-react";
 
 const NAV_LINKS = [
   { href: "/", label: "Beranda" },
-  { href: "/peta", label: "Peta & Titik Lokasi" },
-  { href: "/umkm", label: "Sentra Emas & UMKM" },
+  { href: "/drone-3d", label: "Jelajah Drone 3D" },
+  { href: "/peta", label: "Peta Nagari" },
+  { href: "/umkm", label: "UMKM" },
   { href: "/wisata", label: "Wisata & Budaya" },
-  { href: "/layanan-publik", label: "Layanan Publik" },
+  { href: "/tani-lestari", label: "Tani Lestari" },
   { href: "/siaga-bencana", label: "Siaga Bencana" },
+  { href: "/layanan-publik", label: "Layanan Publik" },
 ];
 
 function AgamEmblemFallback() {
@@ -67,42 +69,45 @@ export function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20 gap-3">
           {/* Official Nagari Identity */}
-          <Link href="/" className="flex items-center gap-3 shrink-0 group">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
             {!logoFailed ? (
               <img
                 ref={imgRef}
                 src="/images/logo-agam.png"
                 alt="Logo Kabupaten Agam"
-                className="w-11 h-11 object-contain shrink-0"
+                className="w-10 h-10 object-contain shrink-0"
                 onError={() => setLogoFailed(true)}
               />
             ) : (
               <AgamEmblemFallback />
             )}
             <div>
-              <div className="font-serif font-bold text-sm sm:text-base xl:text-lg tracking-tight text-paper-ink leading-tight group-hover:text-emeraldNagari transition-colors whitespace-nowrap">
+              <div className="font-serif font-bold text-sm sm:text-[15px] xl:text-base tracking-tight text-paper-ink leading-tight group-hover:text-emeraldNagari transition-colors whitespace-nowrap">
                 NAGARI GUGUAK TABEK SAROJO
               </div>
-              <div className="text-[10px] sm:text-[11px] text-paper-muted whitespace-nowrap">
-                Pintu Gerbang Kecamatan IV Koto · Kabupaten Agam, Sumatera Barat
+              <div className="text-[10px] text-paper-muted whitespace-nowrap">
+                IV Koto · Kabupaten Agam, Sumatera Barat
               </div>
             </div>
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1">
+          <nav className="hidden lg:flex items-center gap-0.5">
             {NAV_LINKS.map((item) => {
               const active =
                 item.href === "/"
                   ? pathname === "/"
                   : pathname.startsWith(item.href);
+              const isDrone = item.href === "/drone-3d";
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-2 xl:px-2.5 py-1.5 text-[12px] xl:text-[13px] font-medium rounded-md transition-colors whitespace-nowrap ${
                     active
                       ? "text-emeraldNagari bg-emeraldNagari-soft font-semibold"
+                      : isDrone
+                      ? "text-tanahLiek bg-tanahLiek-soft/70 hover:bg-tanahLiek-soft border border-songket/30 font-semibold"
                       : "text-stone-700 hover:text-emeraldNagari hover:bg-stone-100/80"
                   }`}
                 >
@@ -113,13 +118,13 @@ export function Navbar() {
 
             <Link
               href="/admin"
-              className={`ml-1.5 inline-flex items-center gap-1.5 px-3 py-2 text-[13px] xl:text-sm font-semibold rounded-md border transition-colors whitespace-nowrap ${
+              className={`ml-1 inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] xl:text-[13px] font-semibold rounded-md border transition-colors whitespace-nowrap ${
                 pathname.startsWith("/admin")
                   ? "bg-emeraldNagari text-white border-emeraldNagari"
                   : "border-stone-300 text-paper-ink hover:border-emeraldNagari hover:text-emeraldNagari bg-white"
               }`}
             >
-              <ShieldCheck className="w-4 h-4" />
+              <ShieldCheck className="w-3.5 h-3.5" />
               Admin
             </Link>
           </nav>

@@ -206,6 +206,7 @@ export async function createUmkmProduct(input: {
   lng: number;
   imageUrl: string;
   featured?: boolean;
+  isAgroBased?: boolean;
   status?: ApprovalStatus;
 }): Promise<UmkmProductItem> {
   const baseSlug = slugify(input.name) || makeId("umkm");
@@ -231,6 +232,7 @@ export async function createUmkmProduct(input: {
           lng: input.lng,
           imageUrl: input.imageUrl || "/images/perajin-emas.jpg",
           featured: Boolean(input.featured),
+          isAgroBased: Boolean(input.isAgroBased),
           status,
         },
       });
@@ -257,6 +259,7 @@ export async function createUmkmProduct(input: {
     lng: input.lng,
     imageUrl: input.imageUrl || "/images/perajin-emas.jpg",
     featured: Boolean(input.featured),
+    isAgroBased: Boolean(input.isAgroBased),
     status,
     createdAt: new Date().toISOString(),
   };
@@ -861,3 +864,5 @@ export function getDefaultAdminSeed() {
     passwordHash: hashPassword(DEFAULT_ADMIN_PASSWORD),
   };
 }
+
+export * from "./pillars-store";

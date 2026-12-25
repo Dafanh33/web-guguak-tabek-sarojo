@@ -24,6 +24,12 @@ const config: Config = {
           DEFAULT: "#7F1D1D",
           light: "#FEF2F2",
         },
+        tanahLiek: {
+          DEFAULT: "#78350F",
+          light: "#92400E",
+          soft: "#FEF3E2",
+          dark: "#451A03",
+        },
         paper: {
           DEFAULT: "#FAF9F6",
           warm: "#F4F1EA",

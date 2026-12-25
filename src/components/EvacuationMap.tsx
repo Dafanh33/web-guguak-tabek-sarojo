@@ -3,13 +3,19 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { NAGARI_COORDS, type EvacuationPointItem } from "@/lib/seed-data";
+import {
+  NAGARI_COORDS,
+  type EvacuationPointItem,
+  type HazardZoneItem,
+} from "@/lib/seed-data";
 import { buildGoogleMapsDirectionsUrl } from "@/lib/utils";
 
 export default function EvacuationMap({
   points,
+  hazardZones = [],
 }: {
   points: EvacuationPointItem[];
+  hazardZones?: HazardZoneItem[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -41,6 +47,48 @@ export default function EvacuationMap({
     if (!group) return;
     group.clearLayers();
 
+    // Render Hazard Zones (circle) + Dashed Evacuation Routes (polyline)
+    hazardZones.forEach((hz) => {
+      const color =
+        hz.riskLevel === "TINGGI"
+          ? "#7F1D1D"
+          : hz.riskLevel === "SEDANG"
+          ? "#B45309"
+          : "#D97706";
+
+      L.circle([hz.lat, hz.lng], {
+        radius: hz.radiusMeters || 160,
+        color,
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.2,
+      })
+        .bindPopup(
+          `<div style="padding:12px;background:#FAF9F6;color:#1C1917;">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:${color};">Zona Rawan (${hz.riskLevel}) · ${hz.jorong}</div>
+            <div style="font-family:Georgia,serif;font-weight:700;font-size:13px;margin-top:2px;">${hz.name}</div>
+            <div style="font-size:11px;color:#57534E;margin-top:4px;line-height:1.4;">${hz.mitigationGuide}</div>
+            <div style="font-size:10px;font-weight:700;color:#064E3B;margin-top:6px;">Tujuan Evakuasi: ${hz.targetEvacName}</div>
+          </div>`
+        )
+        .addTo(group);
+
+      try {
+        const route = JSON.parse(hz.evacRouteCoords) as Array<[number, number]>;
+        if (Array.isArray(route) && route.length >= 2) {
+          L.polyline(route, {
+            color: "#064E3B",
+            weight: 4,
+            dashArray: "8 6",
+            opacity: 0.9,
+          })
+            .bindTooltip(`Jalur Evakuasi → ${hz.targetEvacName}`, { sticky: true })
+            .addTo(group);
+        }
+      } catch {}
+    });
+
+    // Render Safe Assembly Points
     points.forEach((pt) => {
       const icon = L.divIcon({
         className: "evac-pin",
@@ -76,12 +124,12 @@ export default function EvacuationMap({
         )
         .addTo(group);
     });
-  }, [points]);
+  }, [points, hazardZones]);
 
   return (
     <div
       ref={containerRef}
-      className="w-full h-[380px] sm:h-[430px] rounded-2xl overflow-hidden border border-stone-300 shadow-sm"
+      className="w-full h-[400px] sm:h-[460px] rounded-2xl overflow-hidden border border-stone-300 shadow-sm"
     />
   );
 }

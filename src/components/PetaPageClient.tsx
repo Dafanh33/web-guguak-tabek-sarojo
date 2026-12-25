@@ -2,7 +2,10 @@
 
 import dynamic from "next/dynamic";
 import type {
+  AgroZoneItem,
+  DroneMapPointItem,
   EvacuationPointItem,
+  HazardZoneItem,
   TourismSpotItem,
   UmkmProductItem,
 } from "@/lib/seed-data";
@@ -22,6 +25,9 @@ interface PetaPageClientProps {
   initialWisata: TourismSpotItem[];
   initialFacilities: PublicFacilityPin[];
   initialEvacuations: EvacuationPointItem[];
+  initialDronePoints?: DroneMapPointItem[];
+  initialAgroZones?: AgroZoneItem[];
+  initialHazardZones?: HazardZoneItem[];
 }
 
 export function PetaPageClient(props: PetaPageClientProps) {

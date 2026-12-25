@@ -12,14 +12,18 @@ import {
   Send,
   Loader2,
   AlertTriangle,
+  MessageSquare,
 } from "lucide-react";
 import {
   JORONG_LIST,
   type CitizenReportItem,
+  type CommunityDialogItem,
   type EvacuationPointItem,
+  type HazardZoneItem,
 } from "@/lib/seed-data";
 import { buildGoogleMapsDirectionsUrl, formatDateId } from "@/lib/utils";
 import { ImageUploader } from "./ImageUploader";
+import { SongketSectionDivider } from "./MinangHeritageOrnaments";
 
 const EvacuationMap = dynamic(() => import("./EvacuationMap"), {
   ssr: false,
@@ -61,12 +65,26 @@ const EMERGENCY_CONTACTS = [
 export function SiagaBencanaClient({
   evacuationPoints,
   initialReports,
+  hazardZones,
+  initialDialogs,
 }: {
   evacuationPoints: EvacuationPointItem[];
   initialReports: CitizenReportItem[];
+  hazardZones: HazardZoneItem[];
+  initialDialogs: CommunityDialogItem[];
 }) {
   const [hazardFilter, setHazardFilter] = useState<string>("Semua Ancaman");
   const [reports, setReports] = useState<CitizenReportItem[]>(initialReports);
+  const [dialogs, setDialogs] = useState<CommunityDialogItem[]>(initialDialogs);
+
+  // Forum Dialog Warga Form
+  const [dlgTopic, setDlgTopic] = useState("");
+  const [dlgAuthor, setDlgAuthor] = useState("");
+  const [dlgRole, setDlgRole] = useState("Warga Nagari");
+  const [dlgJorong, setDlgJorong] = useState<string>(JORONG_LIST[2]);
+  const [dlgMessage, setDlgMessage] = useState("");
+  const [dlgSubmitting, setDlgSubmitting] = useState(false);
+  const [dlgFeedback, setDlgFeedback] = useState<string | null>(null);
 
   // Citizen Report Form
   const [reporterName, setReporterName] = useState("");
@@ -176,7 +194,37 @@ export function SiagaBencanaClient({
           </div>
         </div>
 
-        <EvacuationMap points={filteredPoints} />
+        <EvacuationMap points={filteredPoints} hazardZones={hazardZones} />
+
+        {/* Daftar Zona Rawan Bencana */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {hazardZones.map((hz) => (
+            <div
+              key={hz.id}
+              className={`rounded-2xl border p-4 space-y-2 ${
+                hz.riskLevel === "TINGGI"
+                  ? "bg-marawa-light/60 border-marawa/40"
+                  : hz.riskLevel === "SEDANG"
+                  ? "bg-tanahLiek-soft/70 border-songket/40"
+                  : "bg-songket-light/50 border-amber-300"
+              }`}
+            >
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold uppercase text-marawa">
+                  Risiko {hz.riskLevel}
+                </span>
+                <span className="text-paper-muted">{hz.jorong}</span>
+              </div>
+              <h3 className="font-serif font-bold text-base text-paper-ink leading-snug">
+                {hz.name}
+              </h3>
+              <p className="text-xs text-stone-700 leading-relaxed">{hz.mitigationGuide}</p>
+              <div className="text-[11px] font-semibold text-emeraldNagari pt-1">
+                Garis Evakuasi → {hz.targetEvacName}
+              </div>
+            </div>
+          ))}
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {filteredPoints.map((pt) => (
@@ -496,6 +544,156 @@ export function SiagaBencanaClient({
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <SongketSectionDivider label="Forum Dialog Pascabencana" />
+
+      {/* 5. Forum Post-Disaster Community Dialog */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-5 bg-white border border-stone-200 rounded-2xl p-6 shadow-sm space-y-4">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-[0.2em] text-tanahLiek inline-flex items-center gap-1.5">
+              <MessageSquare className="w-4 h-4 text-songket" />
+              Musyawarah Pemulihan Nagari
+            </div>
+            <h2 className="font-serif text-2xl font-bold text-paper-ink mt-1">
+              Sampaikan Masukan Dialog Warga
+            </h2>
+            <p className="text-xs text-paper-muted mt-1">
+              Ruang diskusi terbuka pascabencana bersama Wali Nagari, KAN, Bamus, dan KSB.
+            </p>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setDlgSubmitting(true);
+              setDlgFeedback(null);
+              try {
+                const res = await fetch("/api/dialogs", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    topic: dlgTopic,
+                    authorName: dlgAuthor,
+                    authorRole: dlgRole,
+                    jorong: dlgJorong,
+                    message: dlgMessage,
+                  }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Gagal mengirim masukan.");
+                setDialogs((prev) => [data.dialog, ...prev]);
+                setDlgTopic("");
+                setDlgAuthor("");
+                setDlgMessage("");
+                setDlgFeedback(data.message);
+              } catch (err) {
+                setDlgFeedback(err instanceof Error ? err.message : "Terjadi kendala.");
+              } finally {
+                setDlgSubmitting(false);
+              }
+            }}
+            className="space-y-3"
+          >
+            <input
+              required
+              value={dlgTopic}
+              onChange={(e) => setDlgTopic(e.target.value)}
+              placeholder="Topik musyawarah / usulan *"
+              className="w-full px-3.5 py-2 text-sm rounded-lg border border-stone-300 bg-paper"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                required
+                value={dlgAuthor}
+                onChange={(e) => setDlgAuthor(e.target.value)}
+                placeholder="Nama lengkap *"
+                className="px-3.5 py-2 text-sm rounded-lg border border-stone-300 bg-paper"
+              />
+              <input
+                value={dlgRole}
+                onChange={(e) => setDlgRole(e.target.value)}
+                placeholder="Peran (Warga / Bundo Kanduang / Pemuda)"
+                className="px-3.5 py-2 text-sm rounded-lg border border-stone-300 bg-paper"
+              />
+            </div>
+            <select
+              value={dlgJorong}
+              onChange={(e) => setDlgJorong(e.target.value)}
+              className="w-full px-3.5 py-2 text-sm rounded-lg border border-stone-300 bg-paper"
+            >
+              {JORONG_LIST.map((j) => (
+                <option key={j}>{j}</option>
+              ))}
+            </select>
+            <textarea
+              required
+              rows={3}
+              value={dlgMessage}
+              onChange={(e) => setDlgMessage(e.target.value)}
+              placeholder="Tuliskan saran pemulihan, kebutuhan rambu, atau catatan lapangan…"
+              className="w-full px-3.5 py-2 text-sm rounded-lg border border-stone-300 bg-paper"
+            />
+
+            {dlgFeedback && (
+              <div className="p-2.5 rounded-lg bg-emeraldNagari-soft border border-emerald-200 text-xs text-emeraldNagari font-medium">
+                {dlgFeedback}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={dlgSubmitting}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-tanahLiek hover:bg-songket text-white text-sm font-semibold disabled:opacity-60"
+            >
+              {dlgSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              Kirim ke Forum Dialog Warga
+            </button>
+          </form>
+        </div>
+
+        <div className="lg:col-span-7 space-y-4">
+          <h3 className="font-serif text-xl font-bold text-paper-ink">
+            Catatan Musyawarah &amp; Tindak Lanjut ({dialogs.length})
+          </h3>
+          {dialogs.map((d) => (
+            <div
+              key={d.id}
+              className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-emeraldNagari">
+                  {d.authorName} · {d.authorRole} ({d.jorong})
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    d.status === "TERLAKSANA"
+                      ? "bg-emeraldNagari-soft text-emeraldNagari"
+                      : d.status === "DITINDAKLANJUTI"
+                      ? "bg-songket-light text-songket"
+                      : "bg-tanahLiek-soft text-tanahLiek"
+                  }`}
+                >
+                  {d.status}
+                </span>
+              </div>
+              <h4 className="font-serif font-bold text-lg text-paper-ink leading-snug">
+                {d.topic}
+              </h4>
+              <p className="text-sm text-stone-700 leading-relaxed">{d.message}</p>
+              {d.officialResponse && (
+                <div className="p-3.5 rounded-xl bg-emeraldNagari-soft/70 border border-emerald-200 text-xs text-stone-800 space-y-1">
+                  <div className="font-bold text-emeraldNagari">
+                    Tanggapan Pemerintah Nagari &amp; KSB:
+                  </div>
+                  <p className="leading-relaxed">{d.officialResponse}</p>
+                </div>
+              )}
+              <div className="text-[11px] text-paper-muted">{formatDateId(d.createdAt)}</div>
+            </div>
+          ))}
         </div>
       </section>
     </div>

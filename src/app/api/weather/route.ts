@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 const WMO_LABELS: Record<number, string> = {
   0: "Cerah",
@@ -28,14 +28,16 @@ function getAqiLabel(aqi: number): { label: string; tone: "good" | "moderate" | 
   return { label: "Waspada", tone: "poor" };
 }
 
-export async function GET() {
-  const lat = -0.3138;
-  const lng = 100.3595;
+export async function GET(req: NextRequest) {
+  const latParam = parseFloat(req.nextUrl.searchParams.get("lat") || "");
+  const lngParam = parseFloat(req.nextUrl.searchParams.get("lng") || "");
+  const lat = Number.isFinite(latParam) && Math.abs(latParam) <= 90 ? latParam : -0.3138;
+  const lng = Number.isFinite(lngParam) && Math.abs(lngParam) <= 180 ? lngParam : 100.3595;
 
   try {
     const [weatherRes, airRes] = await Promise.all([
       fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FJakarta`,
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FJakarta`,
         { next: { revalidate: 600 } }
       ),
       fetch(
@@ -50,6 +52,8 @@ export async function GET() {
 
     const temp = Math.round(weatherJson?.current?.temperature_2m ?? 23);
     const humidity = Math.round(weatherJson?.current?.relative_humidity_2m ?? 78);
+    const precipitation = Number((weatherJson?.current?.precipitation ?? 0.4).toFixed(1));
+    const elevation = Math.round(weatherJson?.elevation ?? 930);
     const windSpeed = Math.round(weatherJson?.current?.wind_speed_10m ?? 7);
     const weatherCode = Number(weatherJson?.current?.weather_code ?? 2);
     const aqiValue = Math.round(airJson?.current?.european_aqi ?? 22);
@@ -58,8 +62,12 @@ export async function GET() {
 
     return NextResponse.json({
       source: "open-meteo",
+      lat,
+      lng,
+      elevation,
       temperature: temp,
       humidity,
+      precipitation,
       windSpeed,
       weatherCode,
       condition: WMO_LABELS[weatherCode] ?? "Sejuk Berawan",
@@ -72,8 +80,12 @@ export async function GET() {
   } catch {
     return NextResponse.json({
       source: "fallback",
+      lat,
+      lng,
+      elevation: 930,
       temperature: 23,
       humidity: 79,
+      precipitation: 1.2,
       windSpeed: 6,
       weatherCode: 2,
       condition: "Sejuk Berawan",

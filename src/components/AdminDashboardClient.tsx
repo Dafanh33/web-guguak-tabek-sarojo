@@ -17,7 +17,10 @@ import {
   Navigation,
   Save,
   Clock,
+  Layers,
+  Pencil,
 } from "lucide-react";
+import { AdminPillarsManager } from "./AdminPillarsManager";
 import {
   JORONG_LIST,
   NAGARI_COORDS,
@@ -45,7 +48,7 @@ const LeafletMiniPicker = dynamic(() => import("./LeafletMiniPicker"), {
   ),
 });
 
-type AdminTab = "moderasi" | "umkm" | "wisata" | "laporan";
+type AdminTab = "moderasi" | "umkm" | "wisata" | "laporan" | "pilar";
 
 export function AdminDashboardClient({
   initialAuthenticated,
@@ -78,8 +81,9 @@ export function AdminDashboardClient({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Direct Admin Create UMKM form
+  // Direct Admin Create / Edit UMKM form
   const [showAddUmkm, setShowAddUmkm] = useState(false);
+  const [editingUmkmId, setEditingUmkmId] = useState<string | null>(null);
   const [newUmkm, setNewUmkm] = useState({
     name: "",
     category: UMKM_CATEGORIES[0] as string,
@@ -93,10 +97,12 @@ export function AdminDashboardClient({
     imageUrl: "",
     lat: NAGARI_COORDS.lat,
     lng: NAGARI_COORDS.lng,
+    isAgroBased: false,
   });
 
-  // Direct Admin Create Wisata form
+  // Direct Admin Create / Edit Wisata form
   const [showAddWisata, setShowAddWisata] = useState(false);
+  const [editingWisataId, setEditingWisataId] = useState<string | null>(null);
   const [newWisata, setNewWisata] = useState({
     name: "",
     category: TOURISM_CATEGORIES[0] as string,
@@ -211,36 +217,69 @@ export function AdminDashboardClient({
     }
   }
 
+  function resetUmkmForm() {
+    setEditingUmkmId(null);
+    setShowAddUmkm(false);
+    setNewUmkm({
+      name: "",
+      category: UMKM_CATEGORIES[0],
+      price: "50000",
+      unit: "pcs",
+      artisanName: "",
+      jorong: JORONG_LIST[2],
+      address: "",
+      whatsapp: "6281267401101",
+      description: "",
+      imageUrl: "",
+      lat: NAGARI_COORDS.lat,
+      lng: NAGARI_COORDS.lng,
+      isAgroBased: false,
+    });
+  }
+
+  function startEditUmkm(u: UmkmProductItem) {
+    setEditingUmkmId(u.id);
+    setNewUmkm({
+      name: u.name,
+      category: u.category,
+      price: String(u.price),
+      unit: u.unit,
+      artisanName: u.artisanName,
+      jorong: u.jorong,
+      address: u.address,
+      whatsapp: u.whatsapp,
+      description: u.description,
+      imageUrl: u.imageUrl,
+      lat: u.lat,
+      lng: u.lng,
+      isAgroBased: Boolean(u.isAgroBased),
+    });
+    setShowAddUmkm(true);
+  }
+
   async function handleCreateUmkm(e: React.FormEvent) {
     e.preventDefault();
     setBusyId("create-umkm");
     try {
-      const res = await fetch("/api/umkm", {
-        method: "POST",
+      const endpoint = editingUmkmId ? `/api/umkm/${editingUmkmId}` : "/api/umkm";
+      const method = editingUmkmId ? "PATCH" : "POST";
+      const res = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...newUmkm,
           price: Number(newUmkm.price) || 0,
         }),
       });
-      if (!res.ok) throw new Error("Gagal menambah UMKM.");
-      setShowAddUmkm(false);
-      setNewUmkm({
-        name: "",
-        category: UMKM_CATEGORIES[0],
-        price: "50000",
-        unit: "pcs",
-        artisanName: "",
-        jorong: JORONG_LIST[2],
-        address: "",
-        whatsapp: "6281267401101",
-        description: "",
-        imageUrl: "",
-        lat: NAGARI_COORDS.lat,
-        lng: NAGARI_COORDS.lng,
-      });
+      if (!res.ok) throw new Error("Gagal menyimpan data UMKM.");
+      const wasEditing = Boolean(editingUmkmId);
+      resetUmkmForm();
       await fetchAllAdminData();
-      showNotice("Produk UMKM baru berhasil ditambahkan dan langsung tayang!");
+      showNotice(
+        wasEditing
+          ? "Perubahan informasi produk UMKM berhasil disimpan."
+          : "Produk UMKM baru berhasil ditambahkan dan langsung tayang!"
+      );
     } finally {
       setBusyId(null);
     }
@@ -258,32 +297,64 @@ export function AdminDashboardClient({
     }
   }
 
+  function resetWisataForm() {
+    setEditingWisataId(null);
+    setShowAddWisata(false);
+    setNewWisata({
+      name: "",
+      category: TOURISM_CATEGORIES[0],
+      jorong: JORONG_LIST[0],
+      openHours: "Setiap Hari, 07.00 – 17.30 WIB",
+      ticketInfo: "Gratis / Parkir Rp 3.000",
+      address: "",
+      contactWhatsapp: "6281267401101",
+      description: "",
+      imageUrl: "",
+      lat: NAGARI_COORDS.lat,
+      lng: NAGARI_COORDS.lng,
+    });
+  }
+
+  function startEditWisata(w: TourismSpotItem) {
+    setEditingWisataId(w.id);
+    setNewWisata({
+      name: w.name,
+      category: w.category,
+      jorong: w.jorong,
+      openHours: w.openHours,
+      ticketInfo: w.ticketInfo,
+      address: w.address,
+      contactWhatsapp: w.contactWhatsapp,
+      description: w.description,
+      imageUrl: w.imageUrl,
+      lat: w.lat,
+      lng: w.lng,
+    });
+    setShowAddWisata(true);
+  }
+
   async function handleCreateWisata(e: React.FormEvent) {
     e.preventDefault();
     setBusyId("create-wisata");
     try {
-      const res = await fetch("/api/wisata", {
-        method: "POST",
+      const endpoint = editingWisataId
+        ? `/api/wisata/${editingWisataId}`
+        : "/api/wisata";
+      const method = editingWisataId ? "PATCH" : "POST";
+      const res = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newWisata),
       });
-      if (!res.ok) throw new Error("Gagal menambah destinasi wisata.");
-      setShowAddWisata(false);
-      setNewWisata({
-        name: "",
-        category: TOURISM_CATEGORIES[0],
-        jorong: JORONG_LIST[0],
-        openHours: "Setiap Hari, 07.00 – 17.30 WIB",
-        ticketInfo: "Gratis / Parkir Rp 3.000",
-        address: "",
-        contactWhatsapp: "6281267401101",
-        description: "",
-        imageUrl: "",
-        lat: NAGARI_COORDS.lat,
-        lng: NAGARI_COORDS.lng,
-      });
+      if (!res.ok) throw new Error("Gagal menyimpan destinasi wisata.");
+      const wasEditing = Boolean(editingWisataId);
+      resetWisataForm();
       await fetchAllAdminData();
-      showNotice("Destinasi wisata baru berhasil ditambahkan!");
+      showNotice(
+        wasEditing
+          ? "Perubahan informasi destinasi wisata berhasil disimpan."
+          : "Destinasi wisata baru berhasil ditambahkan!"
+      );
     } finally {
       setBusyId(null);
     }
@@ -474,6 +545,19 @@ export function AdminDashboardClient({
           <AlertTriangle className="w-4 h-4" />
           Laporan Warga ({reports.length})
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("pilar")}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+            activeTab === "pilar"
+              ? "bg-tanahLiek text-white"
+              : "bg-tanahLiek-soft border border-songket/40 text-tanahLiek hover:bg-amber-100"
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          Kelola Program 4 Pilar &amp; Drone 3D
+        </button>
       </div>
 
       {loadingData && (
@@ -662,7 +746,7 @@ export function AdminDashboardClient({
         </div>
       )}
 
-      {/* TAB 2: KELOLA UMKM (CRUD) */}
+      {/* TAB 2: KELOLA UMKM */}
       {!loadingData && activeTab === "umkm" && (
         <div className="space-y-6">
           <div className="flex justify-between items-center">
@@ -671,7 +755,14 @@ export function AdminDashboardClient({
             </h2>
             <button
               type="button"
-              onClick={() => setShowAddUmkm((v) => !v)}
+              onClick={() => {
+                if (showAddUmkm) {
+                  resetUmkmForm();
+                } else {
+                  setEditingUmkmId(null);
+                  setShowAddUmkm(true);
+                }
+              }}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-songket hover:bg-songket-gold text-white text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
@@ -685,7 +776,9 @@ export function AdminDashboardClient({
               className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4 shadow-sm"
             >
               <h3 className="font-serif text-lg font-bold text-emeraldNagari">
-                Tambah Produk UMKM Baru (Langsung Tayang)
+                {editingUmkmId
+                  ? "Perbarui Informasi Produk UMKM"
+                  : "Tambah Produk UMKM Baru (Langsung Tayang)"}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <input
@@ -781,13 +874,36 @@ export function AdminDashboardClient({
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={busyId === "create-umkm"}
-                className="px-5 py-2.5 rounded-lg bg-emeraldNagari hover:bg-emeraldNagari-light text-white text-sm font-semibold"
-              >
-                Simpan &amp; Publikasikan UMKM
-              </button>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-tanahLiek">
+                <input
+                  type="checkbox"
+                  checked={newUmkm.isAgroBased}
+                  onChange={(e) =>
+                    setNewUmkm({ ...newUmkm, isAgroBased: e.target.checked })
+                  }
+                  className="accent-emeraldNagari w-4 h-4"
+                />
+                Termasuk produk hilirisasi pertanian nagari (tampil di filter Tani / Hilirisasi)
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={busyId === "create-umkm"}
+                  className="px-5 py-2.5 rounded-lg bg-emeraldNagari hover:bg-emeraldNagari-light text-white text-sm font-semibold"
+                >
+                  {editingUmkmId ? "Simpan Perubahan" : "Simpan & Publikasikan UMKM"}
+                </button>
+                {editingUmkmId && (
+                  <button
+                    type="button"
+                    onClick={resetUmkmForm}
+                    className="px-4 py-2.5 rounded-lg border border-stone-300 bg-paper text-sm font-semibold text-paper-ink"
+                  >
+                    Batal Ubah
+                  </button>
+                )}
+              </div>
             </form>
           )}
 
@@ -814,22 +930,34 @@ export function AdminDashboardClient({
                     {formatRupiah(u.price)} / {u.unit}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={busyId === u.id}
-                  onClick={() => handleDeleteUmkm(u.id)}
-                  className="p-2 rounded-lg text-stone-400 hover:text-marawa hover:bg-marawa-light transition-colors"
-                  aria-label="Hapus UMKM"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => startEditUmkm(u)}
+                    className="p-2 rounded-lg text-stone-500 hover:text-emeraldNagari hover:bg-emeraldNagari-soft transition-colors"
+                    title="Perbarui Informasi"
+                    aria-label="Perbarui Informasi UMKM"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === u.id}
+                    onClick={() => handleDeleteUmkm(u.id)}
+                    className="p-2 rounded-lg text-stone-400 hover:text-marawa hover:bg-marawa-light transition-colors"
+                    title="Hapus"
+                    aria-label="Hapus UMKM"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* TAB 3: KELOLA WISATA (CRUD) */}
+      {/* TAB 3: KELOLA WISATA */}
       {!loadingData && activeTab === "wisata" && (
         <div className="space-y-6">
           <div className="flex justify-between items-center">
@@ -838,7 +966,14 @@ export function AdminDashboardClient({
             </h2>
             <button
               type="button"
-              onClick={() => setShowAddWisata((v) => !v)}
+              onClick={() => {
+                if (showAddWisata) {
+                  resetWisataForm();
+                } else {
+                  setEditingWisataId(null);
+                  setShowAddWisata(true);
+                }
+              }}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emeraldNagari hover:bg-emeraldNagari-light text-white text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
@@ -852,7 +987,9 @@ export function AdminDashboardClient({
               className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4 shadow-sm"
             >
               <h3 className="font-serif text-lg font-bold text-emeraldNagari">
-                Tambah Destinasi Wisata Baru (Langsung Tayang)
+                {editingWisataId
+                  ? "Perbarui Informasi Destinasi Wisata"
+                  : "Tambah Destinasi Wisata Baru (Langsung Tayang)"}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <input
@@ -954,13 +1091,26 @@ export function AdminDashboardClient({
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={busyId === "create-wisata"}
-                className="px-5 py-2.5 rounded-lg bg-emeraldNagari hover:bg-emeraldNagari-light text-white text-sm font-semibold"
-              >
-                Simpan &amp; Publikasikan Destinasi
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={busyId === "create-wisata"}
+                  className="px-5 py-2.5 rounded-lg bg-emeraldNagari hover:bg-emeraldNagari-light text-white text-sm font-semibold"
+                >
+                  {editingWisataId
+                    ? "Simpan Perubahan"
+                    : "Simpan & Publikasikan Destinasi"}
+                </button>
+                {editingWisataId && (
+                  <button
+                    type="button"
+                    onClick={resetWisataForm}
+                    className="px-4 py-2.5 rounded-lg border border-stone-300 bg-paper text-sm font-semibold text-paper-ink"
+                  >
+                    Batal Ubah
+                  </button>
+                )}
+              </div>
             </form>
           )}
 
@@ -986,15 +1136,27 @@ export function AdminDashboardClient({
                     {w.openHours} · {w.ticketInfo}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={busyId === w.id}
-                  onClick={() => handleDeleteWisata(w.id)}
-                  className="p-2 rounded-lg text-stone-400 hover:text-marawa hover:bg-marawa-light transition-colors"
-                  aria-label="Hapus Wisata"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => startEditWisata(w)}
+                    className="p-2 rounded-lg text-stone-500 hover:text-emeraldNagari hover:bg-emeraldNagari-soft transition-colors"
+                    title="Perbarui Informasi"
+                    aria-label="Perbarui Informasi Wisata"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === w.id}
+                    onClick={() => handleDeleteWisata(w.id)}
+                    className="p-2 rounded-lg text-stone-400 hover:text-marawa hover:bg-marawa-light transition-colors"
+                    title="Hapus"
+                    aria-label="Hapus Wisata"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -1046,6 +1208,10 @@ export function AdminDashboardClient({
             </div>
           ))}
         </div>
+      )}
+      {/* TAB 5: KELOLA PROGRAM 4 PILAR & DRONE 3D */}
+      {!loadingData && activeTab === "pilar" && (
+        <AdminPillarsManager onNotice={showNotice} />
       )}
     </div>
   );
