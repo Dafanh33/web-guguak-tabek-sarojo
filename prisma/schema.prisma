@@ -298,3 +298,23 @@ model AgroZone {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
+
+model ActiveDroneSession {
+  id             String   @id
+  pilotName      String
+  registrationNo String
+  presetId       String   @default("aerial")
+  lat            Float
+  lng            Float
+  altMsl         Float
+  yawDeg         Float    @default(0)
+  pitchDeg       Float    @default(0)
+  rollDeg        Float    @default(0)
+  speedKmh       Float    @default(0)
+  throttlePower  Float    @default(0.4)
+  lightsOn       Boolean  @default(false)
+  lastSeenAt     DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([lastSeenAt])
+}
