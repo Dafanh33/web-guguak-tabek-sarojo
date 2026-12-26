@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -20,9 +21,11 @@ import {
   LogOut,
   Map as MapIcon,
   MapPin,
+  Minus,
   Moon,
   Navigation,
   PlaneTakeoff,
+  Plus,
   Radio,
   RotateCcw,
   Save,
@@ -108,12 +111,15 @@ export default function DroneSimulator3D({
   const worldContainerRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<MsfsDroneWorld | null>(null);
 
-  // Live MapLibre GL 3D Tactical Radar Mini-Map
+  // Live MapLibre GL Reference Mini-Map (Bottom-Left Corner)
+  const [portalMounted, setPortalMounted] = useState(false);
   const radarContainerRef = useRef<HTMLDivElement>(null);
   const radarMapRef = useRef<maplibregl.Map | null>(null);
   const radarSelfMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const radarSelfArrowRef = useRef<HTMLDivElement | null>(null);
   const radarPointMarkersRef = useRef<maplibregl.Marker[]>([]);
   const radarRemoteMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const [radarZoom, setRadarZoom] = useState<number>(13.8);
 
   const audioRef = useRef<DroneAudioEngine | null>(null);
 
@@ -239,8 +245,9 @@ export default function DroneSimulator3D({
     };
   }, []);
 
-  // Auto-detect Touch / Mobile viewport & initialize Audio Engine + body scroll lock
+  // Mount fullscreen portal + auto-detect Touch / Mobile viewport + Audio Engine
   useEffect(() => {
+    setPortalMounted(true);
     const isTouch =
       typeof window !== "undefined" &&
       ("ontouchstart" in window || navigator.maxTouchPoints > 0) &&
@@ -248,7 +255,6 @@ export default function DroneSimulator3D({
     if (isTouch) {
       setInputMode("touch");
       setScienceOpen(false);
-      setRadarOpen(false);
     }
 
     audioRef.current = new DroneAudioEngine();
@@ -264,6 +270,7 @@ export default function DroneSimulator3D({
 
   // Initialize Fullscreen 1:1 MSFS Three.js Open-World Engine
   useEffect(() => {
+    if (!portalMounted) return;
     const mount = worldContainerRef.current;
     if (!mount || worldRef.current) return;
 
@@ -280,21 +287,24 @@ export default function DroneSimulator3D({
       worldRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [portalMounted]);
 
   // Update 3D Sky Beacons whenever dronePoints changes
   useEffect(() => {
     worldRef.current?.setMappedBeacons(dronePoints);
   }, [dronePoints]);
 
-  // Initialize Collapsible MapLibre GL 3D Tactical Radar Mini-Map (keeps /maplibre-gl-worker.js live!)
+  // Initialize Live Reference Mini-Map (MapLibre GL Satellite + Roads + Place Labels in Bottom-Left Corner!)
   useEffect(() => {
-    if (!radarOpen || !radarContainerRef.current || radarMapRef.current) return;
+    if (!portalMounted || phase !== "flying" || !radarOpen) return;
+    const container = radarContainerRef.current;
+    if (!container || radarMapRef.current) return;
+
     maplibregl.setWorkerUrl("/maplibre-gl-worker.js");
 
     const cur = droneStateRef.current;
     const map = new maplibregl.Map({
-      container: radarContainerRef.current,
+      container,
       interactive: false,
       attributionControl: false,
       style: {
@@ -308,36 +318,74 @@ export default function DroneSimulator3D({
             tileSize: 256,
             maxzoom: 18,
           },
-          terrainSource: {
-            type: "raster-dem",
+          roads: {
+            type: "raster",
             tiles: [
-              "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+              "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
             ],
-            encoding: "terrarium",
             tileSize: 256,
-            maxzoom: 14,
+            maxzoom: 18,
+          },
+          places: {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+            ],
+            tileSize: 256,
+            maxzoom: 18,
           },
         },
-        layers: [{ id: "radar-sat", type: "raster", source: "satellite" }],
-        terrain: { source: "terrainSource", exaggeration: 1.25 },
+        layers: [
+          { id: "radar-sat", type: "raster", source: "satellite" },
+          { id: "radar-roads", type: "raster", source: "roads", paint: { "raster-opacity": 0.78 } },
+          { id: "radar-places", type: "raster", source: "places", paint: { "raster-opacity": 0.95 } },
+        ],
       },
       center: [cur.lng, cur.lat],
-      zoom: 14.2,
-      pitch: 42,
-      bearing: cur.yawDeg,
+      zoom: radarZoom,
+      pitch: 0,
+      bearing: 0,
     });
 
-    // Self drone directional arrow marker
-    const selfEl = document.createElement("div");
-    selfEl.style.width = "16px";
-    selfEl.style.height = "16px";
-    selfEl.style.borderRadius = "9999px";
-    selfEl.style.background = "#F59E0B";
-    selfEl.style.border = "2.5px solid #FFFFFF";
-    selfEl.style.boxShadow = "0 0 12px rgba(245,158,11,0.9)";
-    radarSelfMarkerRef.current = new maplibregl.Marker({ element: selfEl })
+    // Crisp Golden Directional Drone Arrow (rotates live with yawDeg!)
+    const selfWrap = document.createElement("div");
+    selfWrap.style.width = "26px";
+    selfWrap.style.height = "26px";
+    selfWrap.style.display = "flex";
+    selfWrap.style.alignItems = "center";
+    selfWrap.style.justifyContent = "center";
+
+    const arrow = document.createElement("div");
+    arrow.style.width = "24px";
+    arrow.style.height = "24px";
+    arrow.style.transform = `rotate(${cur.yawDeg}deg)`;
+    arrow.style.filter = "drop-shadow(0 0 6px rgba(245,158,11,0.95))";
+    arrow.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L20 20L12 15.5L4 20L12 2Z" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+    selfWrap.appendChild(arrow);
+    radarSelfArrowRef.current = arrow;
+
+    radarSelfMarkerRef.current = new maplibregl.Marker({ element: selfWrap })
       .setLngLat([cur.lng, cur.lat])
       .addTo(map);
+
+    map.on("load", () => {
+      map.resize();
+      // Add mapped nagari pins once map is ready
+      dronePoints.forEach((pt) => {
+        const cat = CATEGORY_OPTIONS.find((c) => c.value === pt.category);
+        const el = document.createElement("div");
+        el.style.width = "9px";
+        el.style.height = "9px";
+        el.style.borderRadius = "9999px";
+        el.style.background = cat?.color || "#D97706";
+        el.style.border = "1.5px solid #FFFFFF";
+        el.title = pt.title;
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([pt.lng, pt.lat])
+          .addTo(map);
+        radarPointMarkersRef.current.push(marker);
+      });
+    });
 
     radarMapRef.current = map;
 
@@ -348,12 +396,21 @@ export default function DroneSimulator3D({
       radarRemoteMarkersRef.current = [];
       radarSelfMarkerRef.current?.remove();
       radarSelfMarkerRef.current = null;
+      radarSelfArrowRef.current = null;
       map.remove();
       radarMapRef.current = null;
     };
-  }, [radarOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portalMounted, phase, radarOpen]);
 
-  // Render mapped points on Tactical Radar Mini-Map
+  // Apply zoom changes smoothly to bottom-left reference mini-map
+  useEffect(() => {
+    if (radarMapRef.current) {
+      radarMapRef.current.setZoom(radarZoom);
+    }
+  }, [radarZoom]);
+
+  // Render mapped points on Reference Mini-Map
   useEffect(() => {
     const map = radarMapRef.current;
     if (!map) return;
@@ -363,17 +420,18 @@ export default function DroneSimulator3D({
     dronePoints.forEach((pt) => {
       const cat = CATEGORY_OPTIONS.find((c) => c.value === pt.category);
       const el = document.createElement("div");
-      el.style.width = "8px";
-      el.style.height = "8px";
+      el.style.width = "9px";
+      el.style.height = "9px";
       el.style.borderRadius = "9999px";
       el.style.background = cat?.color || "#D97706";
       el.style.border = "1.5px solid #FFFFFF";
+      el.title = pt.title;
       const marker = new maplibregl.Marker({ element: el })
         .setLngLat([pt.lng, pt.lat])
         .addTo(map);
       radarPointMarkersRef.current.push(marker);
     });
-  }, [dronePoints, radarOpen]);
+  }, [dronePoints, radarOpen, phase]);
 
   // Render remote multiplayer pilots on Tactical Radar Mini-Map
   useEffect(() => {
@@ -395,7 +453,7 @@ export default function DroneSimulator3D({
         .addTo(map);
       radarRemoteMarkersRef.current.push(marker);
     });
-  }, [remotePilots, radarOpen]);
+  }, [remotePilots, radarOpen, phase]);
 
   // Multiplayer Sky Sync (800ms lightweight heartbeat to /api/drone-sessions -> Neon PostgreSQL!)
   useEffect(() => {
@@ -806,16 +864,18 @@ export default function DroneSimulator3D({
           dt
         ) ?? [];
 
-      // Sync MapLibre GL Tactical Radar Mini-Map smoothly (~12 Hz)
+      // Sync Bottom-Left Reference Mini-Map smoothly (~12 Hz, North-Up with rotating drone heading arrow!)
       if (radarMapRef.current && now - lastRadarSyncRef.current > 85) {
         lastRadarSyncRef.current = now;
         const st = droneStateRef.current;
         try {
           radarMapRef.current.jumpTo({
             center: [st.lng, st.lat],
-            bearing: st.yawDeg,
           });
           radarSelfMarkerRef.current?.setLngLat([st.lng, st.lat]);
+          if (radarSelfArrowRef.current) {
+            radarSelfArrowRef.current.style.transform = `rotate(${st.yawDeg}deg)`;
+          }
         } catch {
           // Guard during radar mount
         }
@@ -900,8 +960,10 @@ export default function DroneSimulator3D({
   const horizonPitchPx = Math.max(-52, Math.min(52, hud.pitchDeg * 1.1));
   const horizonRollDeg = -hud.rollDeg;
 
-  return (
-    <div className="fixed inset-0 z-[100] bg-[#0B0F0E] overflow-hidden select-none font-sans">
+  if (!portalMounted) return null;
+
+  const simulatorContent = (
+    <div className="fixed inset-0 m-0 z-[9999] bg-[#0B0F0E] overflow-hidden select-none font-sans">
       {/* Fullscreen 1:1 Microsoft Flight Simulator-Grade Three.js Open-World Canvas */}
       <div
         ref={worldContainerRef}
@@ -1600,38 +1662,76 @@ export default function DroneSimulator3D({
             </div>
           )}
 
-          {/* Bottom-Right Collapsible MapLibre GL 3D Tactical Radar Mini-Map (Desktop) */}
-          {inputMode !== "touch" && (
-            <div className="fixed bottom-4 right-4 z-25 hidden lg:flex flex-col items-end gap-1.5">
-              {radarOpen ? (
-                <div className="w-52 h-40 rounded-2xl overflow-hidden bg-[#141210]/85 border-2 border-amber-300/40 shadow-2xl relative">
-                  <div ref={radarContainerRef} className="w-full h-full" />
-                  <div className="absolute top-1.5 left-2 right-2 flex items-center justify-between pointer-events-none">
-                    <span className="px-1.5 py-0.5 rounded bg-[#141210]/80 text-[9px] font-bold text-amber-200 border border-amber-300/30">
-                      Radar 3D DEM
-                    </span>
+          {/* Bottom-Left Live Reference Navigation Mini-Map (Peta Acuan Satelit + Jalan + Nama Wilayah!) */}
+          <div
+            className={`fixed left-3 sm:left-4 z-30 flex flex-col items-start gap-1.5 ${
+              inputMode === "touch" ? "bottom-40 sm:bottom-44" : "bottom-3 sm:bottom-4"
+            }`}
+          >
+            {radarOpen ? (
+              <div className="w-56 h-40 sm:w-64 sm:h-48 rounded-2xl overflow-hidden bg-[#141210] border-2 border-amber-300/55 shadow-2xl relative">
+                <div
+                  ref={radarContainerRef}
+                  className="w-full h-full"
+                  aria-label="Peta Acuan Navigasi Drone"
+                />
+                {/* Top Header Bar inside Mini-Map */}
+                <div className="absolute top-1.5 left-2 right-2 flex items-center justify-between pointer-events-none z-10">
+                  <span className="px-2 py-0.5 rounded-md bg-[#141210]/85 text-[10px] font-bold text-amber-200 border border-amber-300/35 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    Peta Acuan · Utara ↑
+                  </span>
+                  <div className="pointer-events-auto flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setRadarZoom((z) => Math.min(17.5, Number((z + 1).toFixed(1))))}
+                      className="w-5 h-5 rounded bg-[#141210]/85 hover:bg-emeraldNagari border border-white/20 text-white flex items-center justify-center"
+                      title="Perbesar peta acuan"
+                      aria-label="Perbesar peta acuan"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRadarZoom((z) => Math.max(10.5, Number((z - 1).toFixed(1))))}
+                      className="w-5 h-5 rounded bg-[#141210]/85 hover:bg-emeraldNagari border border-white/20 text-white flex items-center justify-center"
+                      title="Perkecil peta acuan"
+                      aria-label="Perkecil peta acuan"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => setRadarOpen(false)}
-                      className="pointer-events-auto p-0.5 rounded bg-[#141210]/80 text-stone-300 hover:text-white"
-                      title="Sembunyikan radar"
+                      className="w-5 h-5 rounded bg-[#141210]/85 hover:bg-marawa border border-white/20 text-stone-200 hover:text-white flex items-center justify-center"
+                      title="Sembunyikan peta acuan"
+                      aria-label="Sembunyikan peta acuan"
                     >
                       <X className="w-3 h-3" />
                     </button>
                   </div>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setRadarOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#141210]/78 hover:bg-emeraldNagari backdrop-blur-md border border-amber-300/35 text-[11px] font-semibold text-amber-100 shadow-lg"
-                >
-                  <MapIcon className="w-3.5 h-3.5 text-amber-300" />
-                  Buka Radar Peta
-                </button>
-              )}
-            </div>
-          )}
+                {/* Bottom Legend inside Mini-Map */}
+                <div className="absolute bottom-1.5 left-2 right-2 flex items-center justify-between pointer-events-none z-10 text-[9px] font-mono">
+                  <span className="px-1.5 py-0.5 rounded bg-[#141210]/80 text-amber-100 border border-white/10">
+                    {hud.lat.toFixed(4)}, {hud.lng.toFixed(4)}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#141210]/80 text-emerald-300 border border-white/10">
+                    Z{radarZoom.toFixed(0)}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setRadarOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#141210]/82 hover:bg-emeraldNagari backdrop-blur-md border border-amber-300/45 text-[11px] font-semibold text-amber-100 shadow-lg"
+              >
+                <MapIcon className="w-3.5 h-3.5 text-amber-300" />
+                Buka Peta Acuan
+              </button>
+            )}
+          </div>
 
           {/* Bottom-Center Telemetry Strip + "Tandai Titik dari Udara" CTA */}
           <div
@@ -2275,4 +2375,6 @@ export default function DroneSimulator3D({
       )}
     </div>
   );
+
+  return createPortal(simulatorContent, document.body);
 }

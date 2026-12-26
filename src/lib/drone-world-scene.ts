@@ -89,8 +89,89 @@ interface RemoteDroneTrack {
   lastUpdateMs: number;
 }
 
+interface StaticLandmarkRef {
+  lat: number;
+  lng: number;
+  x: number;
+  z: number;
+  yOffset: number;
+  object: THREE.Object3D;
+}
+
+interface HouseSpec {
+  lat: number;
+  lng: number;
+  x: number;
+  z: number;
+  rot: number;
+  sx: number;
+  sz: number;
+}
+
+interface TreeSpec {
+  lat: number;
+  lng: number;
+  x: number;
+  z: number;
+  s: number;
+  shade: number;
+}
+
+interface BoulderSpec {
+  lat: number;
+  lng: number;
+  x: number;
+  z: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  sx: number;
+  sy: number;
+  sz: number;
+}
+
+interface RoadSpec {
+  waypoints: Array<[number, number]>;
+  mesh: THREE.Mesh;
+  sampleCoords: Array<{ lat: number; lng: number; x: number; z: number; sideX: number; sideZ: number }>;
+}
+
+interface LampSpec {
+  lat: number;
+  lng: number;
+  x: number;
+  z: number;
+}
+
+interface MovingVehicle {
+  roadIdx: number;
+  progress: number;
+  speed: number;
+  dir: number;
+}
+
+interface FlyingBird {
+  centerX: number;
+  centerZ: number;
+  radius: number;
+  altOffset: number;
+  angle: number;
+  speed: number;
+  wingPhase: number;
+}
+
+interface LivingFigure {
+  lat: number;
+  lng: number;
+  x: number;
+  z: number;
+  baseY: number;
+  phase: number;
+  radius: number;
+}
+
 const TRAIL_SEGMENTS = 18;
-const TERRAIN_SEGMENTS = 152; // 153x153 power-warped continuous MSFS terrain mesh (1 draw call!)
+const TERRAIN_SEGMENTS = 152;
 const HEIGHTMAP_RES = 128;
 const HEIGHTMAP_SPAN_M = 16000;
 
@@ -121,21 +202,13 @@ function createSoftShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Builds a detailed PBR 3D quadcopter with 4 spinning rotors, Cinewhoop ducts,
- * night strobes, downward landing beam, and 4 blade-tip condensation vapor trails.
- */
-function buildDroneRig(
-  presetId: DronePresetId,
-  withPointLight: boolean
-): DroneRig {
+function buildDroneRig(presetId: DronePresetId, withPointLight: boolean): DroneRig {
   const root = new THREE.Group();
   const rotors: THREE.Object3D[] = [];
   const isAerial = presetId === "aerial";
   const isFpv = presetId === "fpv";
   const isCine = presetId === "cinewhoop";
 
-  // High-grade PBR materials that reflect sky dome colors via scene.environment
   const bodyMat = new THREE.MeshStandardMaterial({
     color: isAerial ? 0xf2efe9 : isFpv ? 0x1d2220 : 0x064e3b,
     roughness: isFpv ? 0.25 : 0.28,
@@ -173,16 +246,13 @@ function buildDroneRig(
   const starboardGreenMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
   const strobeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-  // Central fuselage
   const bodyGeo = isFpv
     ? new THREE.BoxGeometry(0.56, 0.14, 1.06)
     : isCine
     ? new THREE.BoxGeometry(0.64, 0.21, 0.82)
     : new THREE.BoxGeometry(0.68, 0.26, 1.24);
-  const body = new THREE.Mesh(bodyGeo, bodyMat);
-  root.add(body);
+  root.add(new THREE.Mesh(bodyGeo, bodyMat));
 
-  // Songket gold dorsal accent canopy
   const stripe = new THREE.Mesh(
     new THREE.BoxGeometry(isFpv ? 0.3 : 0.42, 0.055, isCine ? 0.54 : 0.86),
     accentMat
@@ -201,7 +271,6 @@ function buildDroneRig(
     root.add(lens);
   }
 
-  // Gimbal camera assembly
   const gimbalNode = new THREE.Group();
   gimbalNode.position.set(0, -0.14, -0.48);
   const gimbalHousing = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), carbonMat);
@@ -211,12 +280,10 @@ function buildDroneRig(
   gimbalNode.add(gimbalHousing, gimbalLens);
   root.add(gimbalNode);
 
-  // Pulsing tail white strobe (for night visibility & multiplayer spotting!)
   const strobeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), strobeWhiteMat);
   strobeWhite.position.set(0, 0.05, isCine ? 0.46 : 0.66);
   root.add(strobeWhite);
 
-  // Downward landing spotlight cone (visible automatically at dusk/night)
   const beamGeo = new THREE.ConeGeometry(3.8, 16, 16, 1, true);
   beamGeo.translate(0, -8, 0);
   const landingBeamMat = new THREE.MeshBasicMaterial({
@@ -238,16 +305,15 @@ function buildDroneRig(
     root.add(landingSpotLight);
   }
 
-  // 4 Arms, Motors, Ducts, Navigation LEDs, Spinning Props & Blade-Tip Condensation Trails
   const armSpanX = isCine ? 0.64 : isFpv ? 0.88 : 0.98;
   const armSpanZ = isCine ? 0.6 : isFpv ? 0.8 : 0.9;
   const propRadius = isCine ? 0.36 : isFpv ? 0.49 : 0.57;
 
   const motorSpecs: Array<[number, number, boolean]> = [
-    [-armSpanX, -armSpanZ, true],  // Front-Left (Port Red)
-    [armSpanX, -armSpanZ, false],  // Front-Right (Starboard Green)
-    [-armSpanX, armSpanZ, true],   // Rear-Left (Port Red)
-    [armSpanX, armSpanZ, false],   // Rear-Right (Starboard Green)
+    [-armSpanX, -armSpanZ, true],
+    [armSpanX, -armSpanZ, false],
+    [-armSpanX, armSpanZ, true],
+    [armSpanX, armSpanZ, false],
   ];
 
   const trails: BladeTrailRibbon[] = [];
@@ -270,7 +336,6 @@ function buildDroneRig(
     cap.position.set(mx, 0.15, mz);
     root.add(cap);
 
-    // Navigation LEDs (aviation red port / green starboard)
     const led = new THREE.Mesh(
       new THREE.SphereGeometry(0.05, 8, 8),
       isLeft ? portRedMat : starboardGreenMat
@@ -305,7 +370,6 @@ function buildDroneRig(
     root.add(rotorGroup);
     rotors.push(rotorGroup);
 
-    // Blade-tip condensation ribbon geometry (world-space updated dynamically)
     const vertCount = TRAIL_SEGMENTS * 2;
     const positions = new Float32Array(vertCount * 3);
     const alphas = new Float32Array(vertCount);
@@ -316,10 +380,7 @@ function buildDroneRig(
       alphas[i * 2 + 1] = fade;
       if (i < TRAIL_SEGMENTS - 1) {
         const a = i * 2;
-        const b = a + 1;
-        const c = a + 2;
-        const d = a + 3;
-        indices.push(a, b, c, b, d, c);
+        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
     }
     const trailGeo = new THREE.BufferGeometry();
@@ -331,9 +392,7 @@ function buildDroneRig(
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: {
-        uOpacity: { value: 0 },
-      },
+      uniforms: { uOpacity: { value: 0 } },
       vertexShader: /* glsl */ `
         attribute float aFade;
         varying float vFade;
@@ -354,17 +413,13 @@ function buildDroneRig(
     const trailMesh = new THREE.Mesh(trailGeo, trailMat);
     trailMesh.frustumCulled = false;
 
-    // Outer blade tip local offset on drone
     const tipSignX = mx >= 0 ? 1 : -1;
     const tipLocal = new THREE.Vector3(mx + tipSignX * propRadius * 0.72, 0.16, mz);
     const history: THREE.Vector3[] = [];
-    for (let i = 0; i < TRAIL_SEGMENTS; i++) {
-      history.push(new THREE.Vector3());
-    }
+    for (let i = 0; i < TRAIL_SEGMENTS; i++) history.push(new THREE.Vector3());
     trails.push({ mesh: trailMesh, positions, history, tipLocal });
   });
 
-  // Slightly scale drone up 1.35x so silhouette reads crisply at 1:1 MSFS scale
   root.scale.setScalar(1.35);
 
   return {
@@ -382,33 +437,32 @@ function buildDroneRig(
 }
 
 /**
- * Builds an authentic Minangkabau Rumah Gadang with sweeping curved multi-spired Gonjong roof
+ * Minangkabau Rumah Gadang with deep stone/timber foundation extending -4.2m underground
+ * so it sits solidly embedded on sloping highland contours with ZERO floating corners.
  */
 function buildRumahGadang(nightWindowMat: THREE.MeshBasicMaterial): THREE.Group {
   const g = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x4c4640, roughness: 0.9 });
   const timberMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.75 });
   const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.4, metalness: 0.45 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.55, metalness: 0.35 });
 
-  // Stilts & stone foundation
-  const stilts = new THREE.Mesh(new THREE.BoxGeometry(17.5, 2.2, 6.2), timberMat);
-  stilts.position.y = 1.1;
-  g.add(stilts);
+  // Deep hillside foundation plinth (reaches from -4.2m underground to +1.8m above grade)
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(17.8, 6.0, 6.6), stoneMat);
+  plinth.position.y = -1.2;
+  g.add(plinth);
 
-  // Main carved timber hall (slightly flared trapezoidal Minang silhouette)
   const hall = new THREE.Mesh(new THREE.BoxGeometry(18.5, 3.8, 7.0), timberMat);
-  hall.position.y = 4.1;
+  hall.position.y = 3.7;
   g.add(hall);
 
-  // Carved songket gold fascia belt
   const fascia = new THREE.Mesh(new THREE.BoxGeometry(18.8, 0.55, 7.25), goldTrimMat);
-  fascia.position.y = 5.8;
+  fascia.position.y = 5.4;
   g.add(fascia);
 
-  // Warm glowing windows along front & back facade
   for (let i = -3; i <= 3; i++) {
     const winF = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3), nightWindowMat);
-    winF.position.set(i * 2.3, 4.2, 3.55);
+    winF.position.set(i * 2.3, 3.8, 3.55);
     g.add(winF);
     const winB = winF.clone();
     winB.position.z = -3.55;
@@ -416,24 +470,22 @@ function buildRumahGadang(nightWindowMat: THREE.MeshBasicMaterial): THREE.Group 
     g.add(winB);
   }
 
-  // Sweeping multi-spired Gonjong roof (4 dramatic upward buffalo-horn spires!)
   const mainRidge = new THREE.Mesh(new THREE.BoxGeometry(15.5, 2.6, 8.2), roofMat);
-  mainRidge.position.y = 7.2;
+  mainRidge.position.y = 6.8;
   g.add(mainRidge);
 
   const spirePositions = [-9.6, -4.6, 4.6, 9.6];
   spirePositions.forEach((sx, idx) => {
     const tall = idx === 0 || idx === 3 ? 6.8 : 5.4;
     const spire = new THREE.Mesh(new THREE.ConeGeometry(2.35, tall, 4), roofMat);
-    spire.position.set(sx, 8.2 + tall * 0.22, 0);
+    spire.position.set(sx, 7.8 + tall * 0.22, 0);
     spire.rotation.y = Math.PI / 4;
     spire.rotation.z = sx < 0 ? 0.24 : -0.24;
     g.add(spire);
   });
 
-  // Central entrance rangkiang porch gonjong
   const porch = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.6, 4), roofMat);
-  porch.position.set(0, 8.5, 4.3);
+  porch.position.set(0, 8.1, 4.3);
   porch.rotation.y = Math.PI / 4;
   g.add(porch);
 
@@ -441,8 +493,8 @@ function buildRumahGadang(nightWindowMat: THREE.MeshBasicMaterial): THREE.Group 
 }
 
 /**
- * Builds the iconic Jembatan Gantung Guguak Tabek Sarojo – Bukittinggi spanning Ngarai Sianok!
- * Engineered with generous clearance underneath so FPV & Cinewhoop pilots can fly under it!
+ * Iconic Jembatan Gantung Guguak Tabek Sarojo – Bukittinggi with tall anchored pylon piers
+ * reaching deep into both valley walls while preserving generous fly-under airspace!
  */
 function buildJembatanGantung(nightLightMat: THREE.MeshBasicMaterial): THREE.Group {
   const g = new THREE.Group();
@@ -450,34 +502,36 @@ function buildJembatanGantung(nightLightMat: THREE.MeshBasicMaterial): THREE.Gro
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.65 });
   const deckMat = new THREE.MeshStandardMaterial({ color: 0x44362b, roughness: 0.85 });
   const cableMat = new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.4, metalness: 0.7 });
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x6b665f, roughness: 0.9 });
 
-  const spanLength = 148;
+  const spanLength = 152;
   const deckWidth = 4.6;
   const towerHeight = 26;
 
-  // Suspension wooden/steel deck (positioned at local Y = 0 -> placed ~38m above gorge floor!)
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(spanLength, 0.75, deckWidth), deckMat);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(spanLength, 0.8, deckWidth), deckMat);
   g.add(deck);
 
-  // Side safety railings
   [-deckWidth / 2, deckWidth / 2].forEach((rz) => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(spanLength, 1.35, 0.16), steelRedMat);
     rail.position.set(0, 0.9, rz);
     g.add(rail);
   });
 
-  // Twin Minang-inspired Pylon Towers at +/- 52m
-  [-52, 52].forEach((tx) => {
+  // Twin Pylon Towers + Deep Concrete Abutments anchored -35m into canyon banks
+  [-54, 54].forEach((tx) => {
+    const abutment = new THREE.Mesh(new THREE.BoxGeometry(10, 38, deckWidth + 4), concreteMat);
+    abutment.position.set(tx + (tx < 0 ? -12 : 12), -19.2, 0);
+    g.add(abutment);
+
     [-deckWidth / 2 - 0.5, deckWidth / 2 + 0.5].forEach((tz) => {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(1.5, towerHeight + 18, 1.5), steelRedMat);
-      col.position.set(tx, towerHeight / 2 - 9, tz);
+      const col = new THREE.Mesh(new THREE.BoxGeometry(1.5, towerHeight + 34, 1.5), steelRedMat);
+      col.position.set(tx, towerHeight / 2 - 17, tz);
       g.add(col);
     });
-    // Cross beams
     const topBeam = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.4, deckWidth + 2.6), goldMat);
     topBeam.position.set(tx, towerHeight - 1, 0);
     g.add(topBeam);
-    // Curved gonjong crown motif atop tower
+
     const crownL = new THREE.Mesh(new THREE.ConeGeometry(1.1, 4.2, 4), goldMat);
     crownL.position.set(tx, towerHeight + 1.6, -deckWidth / 2 - 0.4);
     crownL.rotation.x = -0.25;
@@ -487,15 +541,12 @@ function buildJembatanGantung(nightLightMat: THREE.MeshBasicMaterial): THREE.Gro
     g.add(crownL, crownR);
   });
 
-  // Parabolic main suspension cables + vertical suspenders + warm bridge lamps!
   const steps = 20;
   for (let i = 0; i < steps; i++) {
-    const t0 = i / steps;
-    const t1 = (i + 1) / steps;
-    const x0 = -52 + t0 * 104;
-    const x1 = -52 + t1 * 104;
-    const y0 = 2.8 + Math.pow((x0 / 52), 2) * (towerHeight - 4.2);
-    const y1 = 2.8 + Math.pow((x1 / 52), 2) * (towerHeight - 4.2);
+    const x0 = -54 + (i / steps) * 108;
+    const x1 = -54 + ((i + 1) / steps) * 108;
+    const y0 = 2.8 + Math.pow(x0 / 54, 2) * (towerHeight - 4.2);
+    const y1 = 2.8 + Math.pow(x1 / 54, 2) * (towerHeight - 4.2);
 
     const segLen = Math.hypot(x1 - x0, y1 - y0);
     const segAngle = Math.atan2(y1 - y0, x1 - x0);
@@ -506,7 +557,6 @@ function buildJembatanGantung(nightLightMat: THREE.MeshBasicMaterial): THREE.Gro
       cable.rotation.z = segAngle - Math.PI / 2;
       g.add(cable);
 
-      // Vertical suspender cable
       if (i > 0) {
         const susp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, y0, 4), cableMat);
         susp.position.set(x0, y0 / 2, cz);
@@ -514,7 +564,6 @@ function buildJembatanGantung(nightLightMat: THREE.MeshBasicMaterial): THREE.Gro
       }
     });
 
-    // Warm night bridge lights every 2 segments
     if (i % 2 === 0 && i > 0) {
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 6, 6), nightLightMat);
       lamp.position.set(x0, 2.1, 0);
@@ -525,12 +574,17 @@ function buildJembatanGantung(nightLightMat: THREE.MeshBasicMaterial): THREE.Gro
   return g;
 }
 
-/** Builds a traditional tiered Minangkabau Mosque / Surau */
+/** Traditional tiered Minangkabau Surau / Mosque with deep grounded foundation */
 function buildSurauMinang(nightWindowMat: THREE.MeshBasicMaterial): THREE.Group {
   const g = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9 });
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.7 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.45, metalness: 0.3 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.7 });
+
+  const foundation = new THREE.Mesh(new THREE.BoxGeometry(11.4, 4.4, 11.4), stoneMat);
+  foundation.position.y = -2.0;
+  g.add(foundation);
 
   const base = new THREE.Mesh(new THREE.BoxGeometry(11, 5, 11), wallMat);
   base.position.y = 2.5;
@@ -557,35 +611,10 @@ function buildSurauMinang(nightWindowMat: THREE.MeshBasicMaterial): THREE.Group 
   return g;
 }
 
-interface MovingVehicle {
-  roadIdx: number;
-  progress: number;
-  speed: number;
-  dir: number;
-}
-
-interface FlyingBird {
-  centerX: number;
-  centerZ: number;
-  radius: number;
-  altOffset: number;
-  angle: number;
-  speed: number;
-  wingPhase: number;
-}
-
-interface LivingFigure {
-  x: number;
-  z: number;
-  baseY: number;
-  phase: number;
-  radius: number;
-}
-
 /**
  * Full 1:1 Scale Microsoft Flight Simulator-Grade Three.js Open-World Engine
- * Combines Terrarium DEM + Esri Satellite Mosaic + Custom GLSL Shaders + 3-Tier LOD Living Nagari
- * + Volumetric God Rays + PBR Drone Reflections + Blade-Tip Trails + Multiplayer Fleet Sync
+ * Every 3D building, Rumah Gadang, tree, road, lamp post, boulder, villager, livestock & beacon
+ * dynamically re-snaps onto live Terrarium DEM elevation whenever tiles stream in — ZERO floating!
  */
 export class MsfsDroneWorld {
   private container: HTMLElement;
@@ -611,34 +640,58 @@ export class MsfsDroneWorld {
   private terrainCenterX = 0;
   private terrainCenterZ = 0;
   private lastDemRevision = -1;
+  private lastObjectSnapRevision = -1;
+  private lastObjectSnapMs = 0;
 
-  // Lighting
+  // Lighting & God Rays
   private sunLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
   private godRayGroup: THREE.Group;
   private godRayMat: THREE.ShaderMaterial;
+  private godRaySpecs: Array<{ lat: number; lng: number; x: number; z: number; pivot: THREE.Group }> = [];
 
   // Player drone rig + ground shadow
   private playerRig: DroneRig;
   private shadowDecal: THREE.Mesh;
   private shadowDecalMat: THREE.MeshBasicMaterial;
 
-  // Living 3-Tier LOD Nagari Ecosystem
+  // Living 3-Tier LOD Nagari Ecosystem + Re-Snap Spec Arrays
   private worldPropsGroup = new THREE.Group();
   private nightWindowMat: THREE.MeshBasicMaterial;
   private streetLampBulbMat: THREE.MeshBasicMaterial;
   private vehicleHeadlightMat: THREE.MeshBasicMaterial;
-  private houseInstanced: THREE.InstancedMesh | null = null;
-  private treeCanopyInstanced: THREE.InstancedMesh | null = null;
-  private treeTrunkInstanced: THREE.InstancedMesh | null = null;
+
+  private staticLandmarks: StaticLandmarkRef[] = [];
+  private bridgeRef: { lat: number; lng: number; x: number; z: number; group: THREE.Group } | null = null;
+
+  private houseSpecs: HouseSpec[] = [];
+  private houseBodiesInst: THREE.InstancedMesh | null = null;
+  private houseRoofsInst: THREE.InstancedMesh | null = null;
+  private houseWindowsInst: THREE.InstancedMesh | null = null;
+
+  private treeSpecs: TreeSpec[] = [];
+  private treeTrunksInst: THREE.InstancedMesh | null = null;
+  private treeCanopyLowInst: THREE.InstancedMesh | null = null;
+  private treeCanopyTopInst: THREE.InstancedMesh | null = null;
+
+  private boulderSpecs: BoulderSpec[] = [];
+  private bouldersInst: THREE.InstancedMesh | null = null;
+
+  private roadSpecs: RoadSpec[] = [];
+  private roadSplines: THREE.CatmullRomCurve3[] = [];
+  private lampSpecs: LampSpec[] = [];
+  private polesInst: THREE.InstancedMesh | null = null;
+  private bulbsInst: THREE.InstancedMesh | null = null;
+
   private vehicleInstanced: THREE.InstancedMesh | null = null;
   private vehicleLightsInstanced: THREE.InstancedMesh | null = null;
   private birdInstanced: THREE.InstancedMesh | null = null;
   private villagerInstanced: THREE.InstancedMesh | null = null;
   private livestockInstanced: THREE.InstancedMesh | null = null;
-  private beaconGroup = new THREE.Group();
 
-  private roadSplines: THREE.CatmullRomCurve3[] = [];
+  private beaconGroup = new THREE.Group();
+  private mappedPointsCache: DroneMapPointItem[] = [];
+
   private vehicles: MovingVehicle[] = [];
   private birds: FlyingBird[] = [];
   private villagers: LivingFigure[] = [];
@@ -669,7 +722,7 @@ export class MsfsDroneWorld {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(container.clientWidth, Math.max(1, container.clientHeight));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.08;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -680,7 +733,6 @@ export class MsfsDroneWorld {
       95000
     );
 
-    // PMREM Environment Generator for realistic PBR Sky Reflections on the Drone Hull!
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.pmremGenerator.compileEquirectangularShader();
     this.envScene = new THREE.Scene();
@@ -688,12 +740,10 @@ export class MsfsDroneWorld {
     this.envSkyMesh = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), this.skyMat);
     this.envScene.add(this.envSkyMesh);
 
-    // Physical Sky Dome centered on camera
     this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(52000, 36, 22), this.skyMat);
     this.skyDome.frustumCulled = false;
     this.scene.add(this.skyDome);
 
-    // Real Esri Satellite Mosaic + GPU Shadow Heightmap DataTexture
     this.satTexture = new THREE.CanvasTexture(this.satMosaic.canvas);
     this.satTexture.colorSpace = THREE.SRGBColorSpace;
     this.satTexture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
@@ -714,7 +764,6 @@ export class MsfsDroneWorld {
     this.heightTexture.minFilter = THREE.LinearFilter;
     this.heightTexture.needsUpdate = true;
 
-    // Single Continuous Power-Warped MSFS Terrain Mesh (1 Draw Call, Silky Smooth, Seamless Horizon!)
     this.terrainMat = createMsfsTerrainMaterial(this.satTexture, this.heightTexture);
     const terrainGeo = new THREE.PlaneGeometry(2, 2, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
     terrainGeo.rotateX(-Math.PI / 2);
@@ -722,21 +771,18 @@ export class MsfsDroneWorld {
     this.terrainMesh.frustumCulled = false;
     this.scene.add(this.terrainMesh);
 
-    // Lighting
-    this.hemiLight = new THREE.HemisphereLight(0xcfe4ff, 0x264428, 1.05);
+    this.hemiLight = new THREE.HemisphereLight(0xcfe4ff, 0x2a4b2c, 1.15);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff5dc, 2.0);
+    this.sunLight = new THREE.DirectionalLight(0xfff5dc, 2.05);
     this.sunLight.position.set(1200, 1800, -400);
     this.scene.add(this.sunLight);
 
-    // Volumetric God Rays piercing Ngarai Sianok cliffs & mountain saddles
     this.godRayMat = createGodRaysMaterial();
     this.godRayGroup = new THREE.Group();
     this.buildGodRayShafts();
     this.scene.add(this.godRayGroup);
 
-    // Night emissive shared materials for 3-Tier LOD settlements & vehicles
     this.nightWindowMat = new THREE.MeshBasicMaterial({ color: 0x302a24 });
     this.streetLampBulbMat = new THREE.MeshBasicMaterial({ color: 0x4b4237 });
     this.vehicleHeadlightMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6 });
@@ -744,7 +790,6 @@ export class MsfsDroneWorld {
     this.scene.add(this.worldPropsGroup);
     this.scene.add(this.beaconGroup);
 
-    // Player Drone Rig + Soft Projected Ground Shadow Decal
     this.playerRig = buildDroneRig(initialPreset, true);
     this.scene.add(this.playerRig.root);
     this.playerRig.trails.forEach((tr) => this.scene.add(tr.mesh));
@@ -761,7 +806,6 @@ export class MsfsDroneWorld {
     this.shadowDecal.rotation.x = -Math.PI / 2;
     this.scene.add(this.shadowDecal);
 
-    // Kick off real Terrarium DEM & Esri Satellite prefetch immediately!
     this.dem.prefetchAround(initialState.lat, initialState.lng);
     this.satMosaic.updateAround(initialState.lat, initialState.lng);
 
@@ -773,6 +817,7 @@ export class MsfsDroneWorld {
     );
     this.rebuildTerrainAround(startXZ.x, startXZ.z);
     this.buildLivingNagariEcosystem();
+    this.reprojectWorldObjectsToTerrain();
   }
 
   public setPreset(presetId: DronePresetId): void {
@@ -785,6 +830,11 @@ export class MsfsDroneWorld {
   }
 
   public setMappedBeacons(points: DroneMapPointItem[]): void {
+    this.mappedPointsCache = points;
+    this.rebuildBeacons();
+  }
+
+  private rebuildBeacons(): void {
     while (this.beaconGroup.children.length > 0) {
       this.beaconGroup.remove(this.beaconGroup.children[0]);
     }
@@ -795,13 +845,13 @@ export class MsfsDroneWorld {
       ZONA_AGRO: 0x22c55e,
     };
 
-    points.forEach((pt) => {
+    this.mappedPointsCache.forEach((pt) => {
       const xz = latLngToLocalXZ(pt.lat, pt.lng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
       const y = this.dem.sampleElevation(pt.lat, pt.lng);
       const col = catColors[pt.category] ?? 0xf59e0b;
 
       const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.45, 0.9, 68, 8, 1, true),
+        new THREE.CylinderGeometry(0.45, 0.9, 64, 8, 1, true),
         new THREE.MeshBasicMaterial({
           color: col,
           transparent: true,
@@ -811,14 +861,14 @@ export class MsfsDroneWorld {
           side: THREE.DoubleSide,
         })
       );
-      beam.position.set(xz.x, y + 34, xz.z);
+      beam.position.set(xz.x, y + 32, xz.z);
       this.beaconGroup.add(beam);
 
       const diamond = new THREE.Mesh(
-        new THREE.OctahedronGeometry(3.2, 0),
+        new THREE.OctahedronGeometry(3.0, 0),
         new THREE.MeshBasicMaterial({ color: col })
       );
-      diamond.position.set(xz.x, y + 70, xz.z);
+      diamond.position.set(xz.x, y + 66, xz.z);
       this.beaconGroup.add(diamond);
     });
   }
@@ -836,16 +886,27 @@ export class MsfsDroneWorld {
     return this.dem.sampleElevation(lat, lng);
   }
 
+  /** Computes local terrain slope (rise / run) around (x, z) to keep buildings off vertical cliffs */
+  private sampleLocalSlope(x: number, z: number): number {
+    const ll1 = localXZToLatLng(x + 14, z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+    const ll2 = localXZToLatLng(x - 14, z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+    const ll3 = localXZToLatLng(x, z + 14, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+    const ll4 = localXZToLatLng(x, z - 14, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+    const dx = (this.dem.sampleElevation(ll1.lat, ll1.lng) - this.dem.sampleElevation(ll2.lat, ll2.lng)) / 28;
+    const dz = (this.dem.sampleElevation(ll3.lat, ll3.lng) - this.dem.sampleElevation(ll4.lat, ll4.lng)) / 28;
+    return Math.hypot(dx, dz);
+  }
+
   private buildGodRayShafts(): void {
     const shaftSpots: Array<{ lat: number; lng: number; scaleW: number; scaleH: number }> = [
-      { lat: -0.3097, lng: 100.3638, scaleW: 110, scaleH: 520 }, // Jembatan Gantung gorge
-      { lat: -0.3075, lng: 100.3675, scaleW: 150, scaleH: 580 }, // Ngarai Sianok North gap
-      { lat: -0.3145, lng: 100.3652, scaleW: 130, scaleH: 540 }, // Ngarai Sianok South cliff
-      { lat: -0.3195, lng: 100.3545, scaleW: 140, scaleH: 520 }, // Koto Gadang valley edge
-      { lat: -0.362, lng: 100.336, scaleW: 320, scaleH: 980 },   // Singgalang North shoulder
-      { lat: -0.392, lng: 100.348, scaleW: 380, scaleH: 1100 },  // Singgalang East saddle
-      { lat: -0.316, lng: 100.228, scaleW: 260, scaleH: 780 },   // Kelok 44 caldera cliff
-      { lat: -0.326, lng: 100.219, scaleW: 280, scaleH: 820 },   // Danau Maninjau rim
+      { lat: -0.3097, lng: 100.3638, scaleW: 110, scaleH: 520 },
+      { lat: -0.3075, lng: 100.3675, scaleW: 150, scaleH: 580 },
+      { lat: -0.3145, lng: 100.3652, scaleW: 130, scaleH: 540 },
+      { lat: -0.3195, lng: 100.3545, scaleW: 140, scaleH: 520 },
+      { lat: -0.362, lng: 100.336, scaleW: 320, scaleH: 980 },
+      { lat: -0.392, lng: 100.348, scaleW: 380, scaleH: 1100 },
+      { lat: -0.316, lng: 100.228, scaleW: 260, scaleH: 780 },
+      { lat: -0.326, lng: 100.219, scaleW: 280, scaleH: 820 },
     ];
 
     shaftSpots.forEach((s) => {
@@ -860,13 +921,10 @@ export class MsfsDroneWorld {
       pivot.position.set(xz.x, y - 20, xz.z);
       pivot.add(meshA, meshB);
       this.godRayGroup.add(pivot);
+      this.godRaySpecs.push({ lat: s.lat, lng: s.lng, x: xz.x, z: xz.z, pivot });
     });
   }
 
-  /**
-   * Rebuilds the single seamless power-warped terrain mesh & GPU shadow heightmap around (cx, cz).
-   * Ultra-fine ~4-6m mesh under the drone -> smooth 44 km seamless volcanic horizon!
-   */
   private rebuildTerrainAround(cx: number, cz: number): void {
     this.terrainCenterX = cx;
     this.terrainCenterZ = cz;
@@ -877,7 +935,7 @@ export class MsfsDroneWorld {
     const cols = TERRAIN_SEGMENTS + 1;
 
     for (let j = 0; j < cols; j++) {
-      const v = (j / TERRAIN_SEGMENTS) * 2 - 1; // -1 .. +1
+      const v = (j / TERRAIN_SEGMENTS) * 2 - 1;
       const dz = Math.sign(v) * (Math.abs(v) * 340 + Math.pow(Math.abs(v), 2.85) * 44000);
       for (let i = 0; i < cols; i++) {
         const u = (i / TERRAIN_SEGMENTS) * 2 - 1;
@@ -888,14 +946,12 @@ export class MsfsDroneWorld {
         const { lat, lng } = localXZToLatLng(wx, wz, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
         const wy = this.dem.sampleElevation(lat, lng);
 
-        const idx = j * cols + i;
-        pos.setXYZ(idx, wx, wy, wz);
+        pos.setXYZ(j * cols + i, wx, wy, wz);
       }
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();
 
-    // Update GPU 16-bit Shadow Heightmap Texture (16km x 16km centered on drone)
     const centerGeo = localXZToLatLng(cx, cz, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
     const { minH, maxH } = this.dem.fillShadowHeightmap(
       this.heightData,
@@ -910,43 +966,40 @@ export class MsfsDroneWorld {
   }
 
   /**
-   * Populates the 3-Tier LOD Living Minangkabau Ecosystem (1:1 scale):
-   * - Tier 1: Jembatan Gantung, Rumah Gadang Gonjong, Surau/Masjid Nagari
-   * - Tier 2: InstancedMesh Rumah Warga, Hutan Tropis & Kebun Kopi, Bebatuan Sungai, Jalan & Lampu Jalan, Kendaraan Melintas
-   * - Tier 3: Warga & Petani beraktivitas, Kerbau/Sapi ternak, Kawanan Burung terbang
+   * Builds all 3-Tier LOD Living Nagari Ecosystem meshes & stores geodetic blueprints
+   * so `reprojectWorldObjectsToTerrain()` can keep EVERY object 100% locked to live DEM!
    */
   private buildLivingNagariEcosystem(): void {
     if (this.landmarksBuilt) return;
     this.landmarksBuilt = true;
     const rng = seededRand(202708);
 
-    // 1. Hero Landmark: Jembatan Gantung Guguak Tabek Sarojo – Bukittinggi (-0.3097, 100.3638)
-    const bridgeXZ = latLngToLocalXZ(-0.3097, 100.3638, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-    const bridgeFloorY = this.dem.sampleElevation(-0.3097, 100.3638);
+    // 1. Hero Landmark: Jembatan Gantung Guguak Tabek Sarojo – Bukittinggi
+    const bridgeLat = -0.3097;
+    const bridgeLng = 100.3638;
+    const bridgeXZ = latLngToLocalXZ(bridgeLat, bridgeLng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
     const bridge = buildJembatanGantung(this.streetLampBulbMat);
-    // Elevate deck ~36m above Ngarai Sianok riverbed so FPV & Cinewhoop drones can fly underneath!
-    bridge.position.set(bridgeXZ.x, bridgeFloorY + 36, bridgeXZ.z);
     bridge.rotation.y = 0.62;
     this.worldPropsGroup.add(bridge);
+    this.bridgeRef = { lat: bridgeLat, lng: bridgeLng, x: bridgeXZ.x, z: bridgeXZ.z, group: bridge };
 
-    // 2. Hero Landmarks: Authentic Rumah Gadang Gonjong across 3 Jorong & Koto Gadang
+    // 2. Hero Landmarks: Authentic Rumah Gadang Gonjong
     const rumahGadangCoords: Array<[number, number, number]> = [
-      [-0.3134, 100.3592, 0.25], // Kantor & Pusat Jorong Guguak Randah
-      [-0.3142, 100.3604, -0.4], // Rumah Gadang Adat Guguak Randah
-      [-0.3125, 100.3612, 0.9],  // Dekat akses Jembatan Gantung
-      [-0.3168, 100.3578, 0.1],  // Jorong Pakan Sinayan
-      [-0.3152, 100.3562, -0.7], // Sentra Emas Pakan Sinayan
-      [-0.3112, 100.3568, 0.45], // Jorong Guguak Tinggi
-      [-0.3186, 100.3504, 0.3],  // Koto Gadang
-      [-0.3318, 100.2902, -0.2], // Sungai Landia
+      [-0.3134, 100.3592, 0.25],
+      [-0.3142, 100.3604, -0.4],
+      [-0.3125, 100.3612, 0.9],
+      [-0.3168, 100.3578, 0.1],
+      [-0.3152, 100.3562, -0.7],
+      [-0.3112, 100.3568, 0.45],
+      [-0.3186, 100.3504, 0.3],
+      [-0.3318, 100.2902, -0.2],
     ];
     rumahGadangCoords.forEach(([lat, lng, rot]) => {
       const xz = latLngToLocalXZ(lat, lng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-      const y = this.dem.sampleElevation(lat, lng);
       const rg = buildRumahGadang(this.nightWindowMat);
-      rg.position.set(xz.x, y - 0.5, xz.z);
       rg.rotation.y = rot;
       this.worldPropsGroup.add(rg);
+      this.staticLandmarks.push({ lat, lng, x: xz.x, z: xz.z, yOffset: -0.2, object: rg });
     });
 
     // 3. Hero Landmarks: Surau & Masjid Nagari
@@ -958,22 +1011,20 @@ export class MsfsDroneWorld {
     ];
     surauCoords.forEach(([lat, lng]) => {
       const xz = latLngToLocalXZ(lat, lng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-      const y = this.dem.sampleElevation(lat, lng);
       const surau = buildSurauMinang(this.nightWindowMat);
-      surau.position.set(xz.x, y - 0.5, xz.z);
       this.worldPropsGroup.add(surau);
+      this.staticLandmarks.push({ lat, lng, x: xz.x, z: xz.z, yOffset: -0.2, object: surau });
     });
 
-    // 4. Tier 2 InstancedMesh: Rumah Warga (~440 houses across 3 Jorong, Koto Gadang, Balingka, Sungai Landia)
+    // 4. Tier 2 InstancedMesh: Rumah Warga (deep grounded foundations -3.5m into hillsides!)
     const settlementClusters: Array<{ lat: number; lng: number; radiusM: number; count: number }> = [
-      { lat: -0.3138, lng: 100.3595, radiusM: 520, count: 135 }, // Guguak Randah
-      { lat: -0.3158, lng: 100.358, radiusM: 420, count: 95 },   // Pakan Sinayan
-      { lat: -0.311, lng: 100.356, radiusM: 480, count: 80 },    // Guguak Tinggi
-      { lat: -0.319, lng: 100.3502, radiusM: 520, count: 70 },   // Koto Gadang
-      { lat: -0.3315, lng: 100.2895, radiusM: 480, count: 30 },  // Sungai Landia
-      { lat: -0.3498, lng: 100.3396, radiusM: 520, count: 30 },  // Balingka
+      { lat: -0.3138, lng: 100.3595, radiusM: 520, count: 135 },
+      { lat: -0.3158, lng: 100.358, radiusM: 420, count: 95 },
+      { lat: -0.311, lng: 100.356, radiusM: 480, count: 80 },
+      { lat: -0.319, lng: 100.3502, radiusM: 520, count: 70 },
+      { lat: -0.3315, lng: 100.2895, radiusM: 480, count: 30 },
+      { lat: -0.3498, lng: 100.3396, radiusM: 520, count: 30 },
     ];
-    const housePositions: Array<{ x: number; y: number; z: number; rot: number; sx: number; sz: number }> = [];
     settlementClusters.forEach((c) => {
       const cXZ = latLngToLocalXZ(c.lat, c.lng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
       for (let i = 0; i < c.count; i++) {
@@ -982,132 +1033,123 @@ export class MsfsDroneWorld {
         const x = cXZ.x + Math.cos(ang) * rad;
         const z = cXZ.z + Math.sin(ang) * rad;
         const ll = localXZToLatLng(x, z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-        const y = this.dem.sampleElevation(ll.lat, ll.lng);
-        // Keep houses out of deep Ngarai Sianok canyon floor
-        if (y < 855) continue;
-        housePositions.push({
+        this.houseSpecs.push({
+          lat: ll.lat,
+          lng: ll.lng,
           x,
-          y,
           z,
           rot: rng() * Math.PI * 2,
-          sx: 6.5 + rng() * 4.5,
-          sz: 6.0 + rng() * 3.8,
+          sx: 6.5 + rng() * 4.2,
+          sz: 6.0 + rng() * 3.6,
         });
       }
     });
 
-    const houseBodyGeo = new THREE.BoxGeometry(1, 3.6, 1);
-    houseBodyGeo.translate(0, 1.8, 0);
+    // Wall + deep foundation (-3.5m underground to +3.6m wall top) -> NEVER floats on slopes!
+    const houseBodyGeo = new THREE.BoxGeometry(1, 7.1, 1);
+    houseBodyGeo.translate(0, 0.05, 0);
     const houseBodyMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.78 });
-    const houseRoofGeo = new THREE.ConeGeometry(0.82, 2.2, 4);
+    const houseRoofGeo = new THREE.ConeGeometry(0.84, 2.3, 4);
     houseRoofGeo.rotateY(Math.PI / 4);
-    houseRoofGeo.translate(0, 4.6, 0);
+    houseRoofGeo.translate(0, 4.65, 0);
     const houseRoofMat = new THREE.MeshStandardMaterial({ color: 0x6b2d22, roughness: 0.65 });
+    const houseWinGeo = new THREE.BoxGeometry(1.04, 1.0, 0.55);
+    houseWinGeo.translate(0, 2.0, 0);
 
-    const houseBodies = new THREE.InstancedMesh(houseBodyGeo, houseBodyMat, housePositions.length);
-    const houseRoofs = new THREE.InstancedMesh(houseRoofGeo, houseRoofMat, housePositions.length);
-    const houseWindows = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1.04, 1.0, 0.55),
-      this.nightWindowMat,
-      housePositions.length
-    );
+    this.houseBodiesInst = new THREE.InstancedMesh(houseBodyGeo, houseBodyMat, this.houseSpecs.length);
+    this.houseRoofsInst = new THREE.InstancedMesh(houseRoofGeo, houseRoofMat, this.houseSpecs.length);
+    this.houseWindowsInst = new THREE.InstancedMesh(houseWinGeo, this.nightWindowMat, this.houseSpecs.length);
+    this.houseBodiesInst.frustumCulled = false;
+    this.houseRoofsInst.frustumCulled = false;
+    this.houseWindowsInst.frustumCulled = false;
+    this.worldPropsGroup.add(this.houseBodiesInst, this.houseRoofsInst, this.houseWindowsInst);
 
-    housePositions.forEach((hp, i) => {
-      this.tempObj.position.set(hp.x, hp.y - 0.6, hp.z);
-      this.tempObj.rotation.set(0, hp.rot, 0);
-      this.tempObj.scale.set(hp.sx, 1, hp.sz);
-      this.tempObj.updateMatrix();
-      houseBodies.setMatrixAt(i, this.tempObj.matrix);
-      houseRoofs.setMatrixAt(i, this.tempObj.matrix);
-      this.tempObj.position.set(hp.x, hp.y + 1.4, hp.z);
-      this.tempObj.updateMatrix();
-      houseWindows.setMatrixAt(i, this.tempObj.matrix);
-    });
-    houseBodies.instanceMatrix.needsUpdate = true;
-    houseRoofs.instanceMatrix.needsUpdate = true;
-    houseWindows.instanceMatrix.needsUpdate = true;
-    this.houseInstanced = houseBodies;
-    this.worldPropsGroup.add(houseBodies, houseRoofs, houseWindows);
-
-    // 5. Tier 2 InstancedMesh: Dense Tropical Rainforest Trees, Palm & Coffee Trees (~1,750 instances!)
-    const treeData: Array<{ x: number; y: number; z: number; s: number; shade: number }> = [];
+    // 5. Tier 2 InstancedMesh: Natural Multi-Layered Tropical Trees & Coffee Canopy (~1,650 trees!)
     const treeZones: Array<{ lat: number; lng: number; radiusM: number; count: number }> = [
-      { lat: -0.3138, lng: 100.3595, radiusM: 2200, count: 650 }, // Nagari + Ngarai rim
-      { lat: -0.3189, lng: 100.3502, radiusM: 1800, count: 260 }, // Koto Gadang slopes
-      { lat: -0.3498, lng: 100.3396, radiusM: 2600, count: 280 }, // Balingka coffee slopes
-      { lat: -0.378, lng: 100.334, radiusM: 3200, count: 320 },   // Gunung Singgalang montane forest
-      { lat: -0.3147, lng: 100.2285, radiusM: 2200, count: 240 }, // Kelok 44 rainforest ridges
+      { lat: -0.3138, lng: 100.3595, radiusM: 2200, count: 600 },
+      { lat: -0.3189, lng: 100.3502, radiusM: 1800, count: 250 },
+      { lat: -0.3498, lng: 100.3396, radiusM: 2600, count: 270 },
+      { lat: -0.378, lng: 100.334, radiusM: 3200, count: 300 },
+      { lat: -0.3147, lng: 100.2285, radiusM: 2200, count: 230 },
     ];
     treeZones.forEach((tz) => {
       const cXZ = latLngToLocalXZ(tz.lat, tz.lng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
       for (let i = 0; i < tz.count; i++) {
         const ang = rng() * Math.PI * 2;
-        const rad = 45 + Math.sqrt(rng()) * tz.radiusM;
+        const rad = 50 + Math.sqrt(rng()) * tz.radiusM;
         const x = cXZ.x + Math.cos(ang) * rad;
         const z = cXZ.z + Math.sin(ang) * rad;
         const ll = localXZToLatLng(x, z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-        const y = this.dem.sampleElevation(ll.lat, ll.lng);
-        // Skip Danau Maninjau water & summit rocky peak
-        if (y < 475 || y > 2580) continue;
-        treeData.push({ x, y, z, s: 0.75 + rng() * 1.35, shade: rng() });
+        this.treeSpecs.push({
+          lat: ll.lat,
+          lng: ll.lng,
+          x,
+          z,
+          s: 0.72 + rng() * 1.15,
+          shade: rng(),
+        });
       }
     });
 
-    const trunkGeo = new THREE.CylinderGeometry(0.45, 0.72, 6.2, 5);
-    trunkGeo.translate(0, 3.1, 0);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 });
+    // Grounded trunk (-2.8m underground up to +5.8m) + layered organic emerald foliage crowns!
+    const trunkGeo = new THREE.CylinderGeometry(0.32, 0.62, 8.6, 5);
+    trunkGeo.translate(0, 1.5, 0);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4f3a29, roughness: 0.92 });
 
-    const canopyGeo = new THREE.DodecahedronGeometry(4.4, 1);
-    canopyGeo.scale(1, 1.15, 1);
-    canopyGeo.translate(0, 8.2, 0);
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x1e532b, roughness: 0.85 });
+    const canopyLowGeo = new THREE.ConeGeometry(4.4, 5.6, 7);
+    canopyLowGeo.translate(0, 6.2, 0);
+    const canopyLowMat = new THREE.MeshStandardMaterial({ color: 0x265c2e, roughness: 0.85 });
 
-    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeData.length);
-    const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, treeData.length);
+    const canopyTopGeo = new THREE.ConeGeometry(3.1, 4.8, 7);
+    canopyTopGeo.translate(0, 9.2, 0);
+    const canopyTopMat = new THREE.MeshStandardMaterial({ color: 0x357537, roughness: 0.82 });
+
+    this.treeTrunksInst = new THREE.InstancedMesh(trunkGeo, trunkMat, this.treeSpecs.length);
+    this.treeCanopyLowInst = new THREE.InstancedMesh(canopyLowGeo, canopyLowMat, this.treeSpecs.length);
+    this.treeCanopyTopInst = new THREE.InstancedMesh(canopyTopGeo, canopyTopMat, this.treeSpecs.length);
+    this.treeTrunksInst.frustumCulled = false;
+    this.treeCanopyLowInst.frustumCulled = false;
+    this.treeCanopyTopInst.frustumCulled = false;
+
     const tmpColor = new THREE.Color();
-
-    treeData.forEach((td, i) => {
-      this.tempObj.position.set(td.x, td.y - 0.8, td.z);
-      this.tempObj.rotation.set(0, td.shade * Math.PI * 2, 0);
-      this.tempObj.scale.setScalar(td.s);
-      this.tempObj.updateMatrix();
-      trunks.setMatrixAt(i, this.tempObj.matrix);
-      canopies.setMatrixAt(i, this.tempObj.matrix);
-      // Natural tropical greens varying with elevation (bright valley -> deep emerald montane)
-      const gShift = td.y > 1500 ? 0.24 : 0.36;
-      tmpColor.setRGB(0.08 + td.shade * 0.09, gShift + td.shade * 0.14, 0.1 + td.shade * 0.06);
-      canopies.setColorAt(i, tmpColor);
+    this.treeSpecs.forEach((td, i) => {
+      tmpColor.setRGB(0.14 + td.shade * 0.12, 0.34 + td.shade * 0.18, 0.13 + td.shade * 0.08);
+      this.treeCanopyLowInst?.setColorAt(i, tmpColor);
+      tmpColor.setRGB(0.18 + td.shade * 0.14, 0.43 + td.shade * 0.18, 0.15 + td.shade * 0.08);
+      this.treeCanopyTopInst?.setColorAt(i, tmpColor);
     });
-    trunks.instanceMatrix.needsUpdate = true;
-    canopies.instanceMatrix.needsUpdate = true;
-    if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
-    this.treeTrunkInstanced = trunks;
-    this.treeCanopyInstanced = canopies;
-    this.worldPropsGroup.add(trunks, canopies);
+    if (this.treeCanopyLowInst.instanceColor) this.treeCanopyLowInst.instanceColor.needsUpdate = true;
+    if (this.treeCanopyTopInst.instanceColor) this.treeCanopyTopInst.instanceColor.needsUpdate = true;
+    this.worldPropsGroup.add(this.treeTrunksInst, this.treeCanopyLowInst, this.treeCanopyTopInst);
 
-    // 6. Tier 2 InstancedMesh: Bebatuan Sungai along Batang Sianok river gorge (~160 boulders)
-    const boulderGeo = new THREE.DodecahedronGeometry(2.2, 0);
-    const boulderMat = new THREE.MeshStandardMaterial({ color: 0x625d57, roughness: 0.92 });
-    const boulders = new THREE.InstancedMesh(boulderGeo, boulderMat, 160);
+    // 6. Tier 2 InstancedMesh: Bebatuan Sungai along Batang Sianok river gorge
     for (let i = 0; i < 160; i++) {
       const along = (rng() - 0.5) * 3200;
       const across = (rng() - 0.5) * 85;
       const rx = bridgeXZ.x + along * 0.58 + across * 0.81;
       const rz = bridgeXZ.z + along * 0.81 - across * 0.58;
       const ll = localXZToLatLng(rx, rz, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-      const ry = this.dem.sampleElevation(ll.lat, ll.lng);
-      this.tempObj.position.set(rx, ry + 0.4, rz);
-      this.tempObj.rotation.set(rng() * 3, rng() * 3, rng() * 3);
-      this.tempObj.scale.set(0.8 + rng() * 1.6, 0.5 + rng() * 0.9, 0.8 + rng() * 1.5);
-      this.tempObj.updateMatrix();
-      boulders.setMatrixAt(i, this.tempObj.matrix);
+      this.boulderSpecs.push({
+        lat: ll.lat,
+        lng: ll.lng,
+        x: rx,
+        z: rz,
+        rx: rng() * 3,
+        ry: rng() * 3,
+        rz: rng() * 3,
+        sx: 0.8 + rng() * 1.6,
+        sy: 0.5 + rng() * 0.9,
+        sz: 0.8 + rng() * 1.5,
+      });
     }
-    boulders.instanceMatrix.needsUpdate = true;
-    this.worldPropsGroup.add(boulders);
+    const boulderGeo = new THREE.DodecahedronGeometry(2.0, 0);
+    const boulderMat = new THREE.MeshStandardMaterial({ color: 0x625d57, roughness: 0.92 });
+    this.bouldersInst = new THREE.InstancedMesh(boulderGeo, boulderMat, this.boulderSpecs.length);
+    this.bouldersInst.frustumCulled = false;
+    this.worldPropsGroup.add(this.bouldersInst);
 
-    // 7. Winding Paved Roads (Nagari Main Road + Kelok 44 Hairpins), Street Lamps & Moving Vehicles!
+    // 7. Winding Paved Roads (Nagari Main Road + Kelok 44 Hairpins), Street Lamps & Moving Vehicles
     const roadPathsGeo: Array<Array<[number, number]>> = [
-      // Route A: Guguak Tinggi -> Guguak Randah -> Pasar Pakan Sinayan -> Koto Gadang
       [
         [-0.3085, 100.3545],
         [-0.3112, 100.3568],
@@ -1117,7 +1159,6 @@ export class MsfsDroneWorld {
         [-0.3189, 100.3502],
         [-0.3228, 100.3465],
       ],
-      // Route B: Kelok 44 iconic winding hairpin switchbacks overlooking Danau Maninjau!
       [
         [-0.3095, 100.2365],
         [-0.3125, 100.2315],
@@ -1130,48 +1171,55 @@ export class MsfsDroneWorld {
       ],
     ];
 
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x2c2d30, roughness: 0.88 });
-    const lampPositions: THREE.Vector3[] = [];
+    const roadMat = new THREE.MeshStandardMaterial({
+      color: 0x2c2d30,
+      roughness: 0.88,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
 
     roadPathsGeo.forEach((waypoints, roadIdx) => {
-      const pts3D = waypoints.map(([lat, lng]) => {
+      const pts2D = waypoints.map(([lat, lng]) => {
         const xz = latLngToLocalXZ(lat, lng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-        const y = this.dem.sampleElevation(lat, lng) + 0.55;
-        return new THREE.Vector3(xz.x, y, xz.z);
+        return new THREE.Vector3(xz.x, 0, xz.z);
       });
-      const spline = new THREE.CatmullRomCurve3(pts3D);
-      this.roadSplines.push(spline);
-
-      // Build clean flat ribbon mesh hugging terrain along spline
+      const flatSpline = new THREE.CatmullRomCurve3(pts2D);
       const samples = 96;
-      const roadPositions: number[] = [];
+      const sampleCoords: RoadSpec["sampleCoords"] = [];
+      const roadPositions = new Float32Array((samples + 1) * 2 * 3);
       const roadIndices: number[] = [];
       const halfW = 3.8;
+
       for (let i = 0; i <= samples; i++) {
         const t = i / samples;
-        const p = spline.getPoint(t);
-        const tan = spline.getTangent(t).normalize();
-        const side = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
+        const p = flatSpline.getPoint(t);
+        const tan = flatSpline.getTangent(t).normalize();
+        const sideX = -tan.z;
+        const sideZ = tan.x;
         const ll = localXZToLatLng(p.x, p.z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-        const gy = this.dem.sampleElevation(ll.lat, ll.lng) + 0.6;
-        roadPositions.push(p.x - side.x * halfW, gy, p.z - side.z * halfW);
-        roadPositions.push(p.x + side.x * halfW, gy, p.z + side.z * halfW);
+        sampleCoords.push({ lat: ll.lat, lng: ll.lng, x: p.x, z: p.z, sideX, sideZ });
+
         if (i < samples) {
           const a = i * 2;
           roadIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
         }
         if (i % 3 === 0) {
-          lampPositions.push(new THREE.Vector3(p.x + side.x * (halfW + 1.4), gy, p.z + side.z * (halfW + 1.4)));
+          const lx = p.x + sideX * (halfW + 1.4);
+          const lz = p.z + sideZ * (halfW + 1.4);
+          const lampLL = localXZToLatLng(lx, lz, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+          this.lampSpecs.push({ lat: lampLL.lat, lng: lampLL.lng, x: lx, z: lz });
         }
       }
-      const rGeo = new THREE.BufferGeometry();
-      rGeo.setAttribute("position", new THREE.Float32BufferAttribute(roadPositions, 3));
-      rGeo.setIndex(roadIndices);
-      rGeo.computeVertexNormals();
-      const roadMesh = new THREE.Mesh(rGeo, roadMat);
-      this.worldPropsGroup.add(roadMesh);
 
-      // Spawn 20 moving cars/motorbikes per road
+      const rGeo = new THREE.BufferGeometry();
+      rGeo.setAttribute("position", new THREE.BufferAttribute(roadPositions, 3));
+      rGeo.setIndex(roadIndices);
+      const roadMesh = new THREE.Mesh(rGeo, roadMat);
+      roadMesh.frustumCulled = false;
+      this.worldPropsGroup.add(roadMesh);
+      this.roadSpecs.push({ waypoints, mesh: roadMesh, sampleCoords });
+      this.roadSplines.push(flatSpline);
+
       for (let v = 0; v < 20; v++) {
         this.vehicles.push({
           roadIdx,
@@ -1182,33 +1230,23 @@ export class MsfsDroneWorld {
       }
     });
 
-    // Street Lamps (auto glow at dusk/night!)
-    const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, 6.2, 5);
-    poleGeo.translate(0, 3.1, 0);
+    // Street Lamps (grounded -2.6m into roadside!)
+    const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, 8.8, 5);
+    poleGeo.translate(0, 1.8, 0);
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, metalness: 0.5 });
-    const poles = new THREE.InstancedMesh(poleGeo, poleMat, lampPositions.length);
-    const bulbs = new THREE.InstancedMesh(
+    this.polesInst = new THREE.InstancedMesh(poleGeo, poleMat, this.lampSpecs.length);
+    this.bulbsInst = new THREE.InstancedMesh(
       new THREE.SphereGeometry(0.42, 6, 6),
       this.streetLampBulbMat,
-      lampPositions.length
+      this.lampSpecs.length
     );
-    lampPositions.forEach((lp, i) => {
-      this.tempObj.position.copy(lp);
-      this.tempObj.rotation.set(0, 0, 0);
-      this.tempObj.scale.setScalar(1);
-      this.tempObj.updateMatrix();
-      poles.setMatrixAt(i, this.tempObj.matrix);
-      this.tempObj.position.set(lp.x, lp.y + 6.2, lp.z);
-      this.tempObj.updateMatrix();
-      bulbs.setMatrixAt(i, this.tempObj.matrix);
-    });
-    poles.instanceMatrix.needsUpdate = true;
-    bulbs.instanceMatrix.needsUpdate = true;
-    this.worldPropsGroup.add(poles, bulbs);
+    this.polesInst.frustumCulled = false;
+    this.bulbsInst.frustumCulled = false;
+    this.worldPropsGroup.add(this.polesInst, this.bulbsInst);
 
     // Animated Vehicles + Night Headlights
     const carGeo = new THREE.BoxGeometry(2.1, 1.5, 4.2);
-    carGeo.translate(0, 0.9, 0);
+    carGeo.translate(0, 0.85, 0);
     const carMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.4, metalness: 0.4 });
     this.vehicleInstanced = new THREE.InstancedMesh(carGeo, carMat, this.vehicles.length);
     this.vehicleLightsInstanced = new THREE.InstancedMesh(
@@ -1216,6 +1254,8 @@ export class MsfsDroneWorld {
       this.vehicleHeadlightMat,
       this.vehicles.length
     );
+    this.vehicleInstanced.frustumCulled = false;
+    this.vehicleLightsInstanced.frustumCulled = false;
     const carPalette = [0xf8fafc, 0x1e293b, 0x991b1b, 0xb45309, 0x065f46, 0x334155];
     this.vehicles.forEach((_, i) => {
       this.vehicleInstanced?.setColorAt(i, new THREE.Color(carPalette[i % carPalette.length]));
@@ -1223,11 +1263,11 @@ export class MsfsDroneWorld {
     if (this.vehicleInstanced.instanceColor) this.vehicleInstanced.instanceColor.needsUpdate = true;
     this.worldPropsGroup.add(this.vehicleInstanced, this.vehicleLightsInstanced);
 
-    // 8. Tier 3 Close-Up Living Nagari: Animated Farmers / Villagers (~52 figures in sawah & Pasar Pakan Sinayan)
+    // 8. Tier 3 Close-Up Living Nagari: Farmers & Villagers
     const villagerCenters: Array<[number, number, number]> = [
-      [-0.3156, 100.3584, 24], // Pasar Pakan Sinayan
-      [-0.3134, 100.3596, 14], // Guguak Randah
-      [-0.3118, 100.3574, 14], // Sawah Guguak Tinggi
+      [-0.3156, 100.3584, 24],
+      [-0.3134, 100.3596, 14],
+      [-0.3118, 100.3574, 14],
     ];
     villagerCenters.forEach(([lat, lng, count]) => {
       const cXZ = latLngToLocalXZ(lat, lng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
@@ -1235,14 +1275,22 @@ export class MsfsDroneWorld {
         const x = cXZ.x + (rng() - 0.5) * 180;
         const z = cXZ.z + (rng() - 0.5) * 180;
         const ll = localXZToLatLng(x, z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-        const y = this.dem.sampleElevation(ll.lat, ll.lng);
-        this.villagers.push({ x, z, baseY: y, phase: rng() * Math.PI * 2, radius: 3 + rng() * 7 });
+        this.villagers.push({
+          lat: ll.lat,
+          lng: ll.lng,
+          x,
+          z,
+          baseY: this.dem.sampleElevation(ll.lat, ll.lng),
+          phase: rng() * Math.PI * 2,
+          radius: 3 + rng() * 7,
+        });
       }
     });
     const personGeo = new THREE.CapsuleGeometry(0.42, 1.15, 4, 6);
     personGeo.translate(0, 1.0, 0);
     const personMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.7 });
     this.villagerInstanced = new THREE.InstancedMesh(personGeo, personMat, this.villagers.length);
+    this.villagerInstanced.frustumCulled = false;
     const clothColors = [0xb45309, 0x064e3b, 0x991b1b, 0xe7e5e4, 0x1d4ed8];
     this.villagers.forEach((_, i) => {
       this.villagerInstanced?.setColorAt(i, new THREE.Color(clothColors[i % clothColors.length]));
@@ -1250,22 +1298,30 @@ export class MsfsDroneWorld {
     if (this.villagerInstanced.instanceColor) this.villagerInstanced.instanceColor.needsUpdate = true;
     this.worldPropsGroup.add(this.villagerInstanced);
 
-    // 9. Tier 3 Close-Up Livestock: Kerbau / Sapi (~28 grazing in valley rice paddies)
+    // 9. Tier 3 Close-Up Livestock: Kerbau & Sapi
     const buffaloCenter = latLngToLocalXZ(-0.3128, 100.3578, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
     for (let i = 0; i < 28; i++) {
       const x = buffaloCenter.x + (rng() - 0.5) * 420;
       const z = buffaloCenter.z + (rng() - 0.5) * 420;
       const ll = localXZToLatLng(x, z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-      const y = this.dem.sampleElevation(ll.lat, ll.lng);
-      this.livestock.push({ x, z, baseY: y, phase: rng() * Math.PI * 2, radius: 5 + rng() * 10 });
+      this.livestock.push({
+        lat: ll.lat,
+        lng: ll.lng,
+        x,
+        z,
+        baseY: this.dem.sampleElevation(ll.lat, ll.lng),
+        phase: rng() * Math.PI * 2,
+        radius: 5 + rng() * 10,
+      });
     }
     const cowGeo = new THREE.BoxGeometry(1.15, 1.25, 2.35);
-    cowGeo.translate(0, 0.75, 0);
+    cowGeo.translate(0, 0.65, 0);
     const cowMat = new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.88 });
     this.livestockInstanced = new THREE.InstancedMesh(cowGeo, cowMat, this.livestock.length);
+    this.livestockInstanced.frustumCulled = false;
     this.worldPropsGroup.add(this.livestockInstanced);
 
-    // 10. Tier 3 Living Sky: Kawanan Burung Terbang (~48 soaring birds over Ngarai Sianok & Nagari!)
+    // 10. Tier 3 Living Sky: Kawanan Burung Terbang
     const birdSpots: Array<[number, number]> = [
       [-0.3138, 100.3595],
       [-0.3097, 100.3638],
@@ -1287,13 +1343,159 @@ export class MsfsDroneWorld {
     }
     const birdGeo = new THREE.ConeGeometry(0.95, 2.4, 3);
     birdGeo.rotateX(Math.PI / 2);
-    birdGeo.scale(2.2, 0.28, 1.0); // Sleek V-wing gull/eagle silhouette
+    birdGeo.scale(2.2, 0.28, 1.0);
     const birdMat = new THREE.MeshBasicMaterial({ color: 0x1c1917 });
     this.birdInstanced = new THREE.InstancedMesh(birdGeo, birdMat, this.birds.length);
+    this.birdInstanced.frustumCulled = false;
     this.worldPropsGroup.add(this.birdInstanced);
   }
 
-  /** Updates multiplayer remote pilot fleet targets from /api/drone-sessions */
+  /**
+   * CRITICAL GROUNDING PASS:
+   * Re-snaps EVERY SINGLE 3D building, Rumah Gadang, Surau, Jembatan Gantung, house, tree,
+   * road ribbon, streetlamp, boulder, god ray, villager, buffalo & beacon directly onto the
+   * live Terrarium DEM surface whenever DEM tiles arrive! ZERO floating items!
+   */
+  private reprojectWorldObjectsToTerrain(): void {
+    this.lastObjectSnapRevision = this.dem.revision;
+    this.lastObjectSnapMs = performance.now();
+
+    // 1. Jembatan Gantung anchored to canyon walls with clear fly-under gorge clearance
+    if (this.bridgeRef) {
+      const { lat, lng, x, z, group } = this.bridgeRef;
+      const centerY = this.dem.sampleElevation(lat, lng);
+      const cosR = Math.cos(0.62);
+      const sinR = Math.sin(0.62);
+      const bankA = localXZToLatLng(x - 62 * cosR, z + 62 * sinR, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+      const bankB = localXZToLatLng(x + 62 * cosR, z - 62 * sinR, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+      const bankAvg = (this.dem.sampleElevation(bankA.lat, bankA.lng) + this.dem.sampleElevation(bankB.lat, bankB.lng)) * 0.5;
+      const deckY = Math.max(centerY + 18, bankAvg + 1.5);
+      group.position.set(x, deckY, z);
+    }
+
+    // 2. Hero Rumah Gadang & Surau Minang
+    this.staticLandmarks.forEach((lm) => {
+      const y = this.dem.sampleElevation(lm.lat, lm.lng);
+      lm.object.position.set(lm.x, y + lm.yOffset, lm.z);
+    });
+
+    // 3. God Ray shaft anchors
+    this.godRaySpecs.forEach((gr) => {
+      const y = this.dem.sampleElevation(gr.lat, gr.lng);
+      gr.pivot.position.set(gr.x, y - 24, gr.z);
+    });
+
+    // 4. InstancedMesh Rumah Warga (hide houses on steep canyon walls or underwater)
+    if (this.houseBodiesInst && this.houseRoofsInst && this.houseWindowsInst) {
+      this.houseSpecs.forEach((hp, i) => {
+        const y = this.dem.sampleElevation(hp.lat, hp.lng);
+        const slope = this.sampleLocalSlope(hp.x, hp.z);
+        if (y < 840 || slope > 0.36) {
+          this.tempObj.position.set(hp.x, -5000, hp.z);
+          this.tempObj.scale.setScalar(0.001);
+        } else {
+          this.tempObj.position.set(hp.x, y - 0.15, hp.z);
+          this.tempObj.rotation.set(0, hp.rot, 0);
+          this.tempObj.scale.set(hp.sx, 1, hp.sz);
+        }
+        this.tempObj.updateMatrix();
+        this.houseBodiesInst!.setMatrixAt(i, this.tempObj.matrix);
+        this.houseRoofsInst!.setMatrixAt(i, this.tempObj.matrix);
+        this.houseWindowsInst!.setMatrixAt(i, this.tempObj.matrix);
+      });
+      this.houseBodiesInst.instanceMatrix.needsUpdate = true;
+      this.houseRoofsInst.instanceMatrix.needsUpdate = true;
+      this.houseWindowsInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // 5. InstancedMesh Layered Tropical Trees (skip underwater Danau Maninjau & bare summit crater)
+    if (this.treeTrunksInst && this.treeCanopyLowInst && this.treeCanopyTopInst) {
+      this.treeSpecs.forEach((td, i) => {
+        const y = this.dem.sampleElevation(td.lat, td.lng);
+        const slope = this.sampleLocalSlope(td.x, td.z);
+        if (y < 474 || y > 2580 || slope > 0.72) {
+          this.tempObj.position.set(td.x, -5000, td.z);
+          this.tempObj.scale.setScalar(0.001);
+        } else {
+          this.tempObj.position.set(td.x, y - 0.35, td.z);
+          this.tempObj.rotation.set(0, td.shade * Math.PI * 2, 0);
+          this.tempObj.scale.setScalar(td.s);
+        }
+        this.tempObj.updateMatrix();
+        this.treeTrunksInst!.setMatrixAt(i, this.tempObj.matrix);
+        this.treeCanopyLowInst!.setMatrixAt(i, this.tempObj.matrix);
+        this.treeCanopyTopInst!.setMatrixAt(i, this.tempObj.matrix);
+      });
+      this.treeTrunksInst.instanceMatrix.needsUpdate = true;
+      this.treeCanopyLowInst.instanceMatrix.needsUpdate = true;
+      this.treeCanopyTopInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // 6. InstancedMesh River Boulders
+    if (this.bouldersInst) {
+      this.boulderSpecs.forEach((b, i) => {
+        const y = this.dem.sampleElevation(b.lat, b.lng);
+        this.tempObj.position.set(b.x, y + 0.15, b.z);
+        this.tempObj.rotation.set(b.rx, b.ry, b.rz);
+        this.tempObj.scale.set(b.sx, b.sy, b.sz);
+        this.tempObj.updateMatrix();
+        this.bouldersInst!.setMatrixAt(i, this.tempObj.matrix);
+      });
+      this.bouldersInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // 7. Paved Roads Ribbons & 3D Vehicle Splines hugging exact live DEM!
+    const halfW = 3.8;
+    this.roadSpecs.forEach((rs, idx) => {
+      const posAttr = rs.mesh.geometry.attributes.position as THREE.BufferAttribute;
+      rs.sampleCoords.forEach((sc, i) => {
+        const leftLL = localXZToLatLng(sc.x - sc.sideX * halfW, sc.z - sc.sideZ * halfW, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+        const rightLL = localXZToLatLng(sc.x + sc.sideX * halfW, sc.z + sc.sideZ * halfW, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+        const yL = this.dem.sampleElevation(leftLL.lat, leftLL.lng) + 0.45;
+        const yR = this.dem.sampleElevation(rightLL.lat, rightLL.lng) + 0.45;
+        posAttr.setXYZ(i * 2, sc.x - sc.sideX * halfW, yL, sc.z - sc.sideZ * halfW);
+        posAttr.setXYZ(i * 2 + 1, sc.x + sc.sideX * halfW, yR, sc.z + sc.sideZ * halfW);
+      });
+      posAttr.needsUpdate = true;
+      rs.mesh.geometry.computeVertexNormals();
+
+      // Update spline height references too
+      const pts3D = rs.waypoints.map(([lat, lng]) => {
+        const xz = latLngToLocalXZ(lat, lng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+        return new THREE.Vector3(xz.x, this.dem.sampleElevation(lat, lng) + 0.45, xz.z);
+      });
+      this.roadSplines[idx] = new THREE.CatmullRomCurve3(pts3D);
+    });
+
+    // 8. Roadside Street Lamps (poles & glowing night bulbs)
+    if (this.polesInst && this.bulbsInst) {
+      this.lampSpecs.forEach((lp, i) => {
+        const y = this.dem.sampleElevation(lp.lat, lp.lng);
+        this.tempObj.position.set(lp.x, y, lp.z);
+        this.tempObj.rotation.set(0, 0, 0);
+        this.tempObj.scale.setScalar(1);
+        this.tempObj.updateMatrix();
+        this.polesInst!.setMatrixAt(i, this.tempObj.matrix);
+        this.tempObj.position.set(lp.x, y + 6.2, lp.z);
+        this.tempObj.updateMatrix();
+        this.bulbsInst!.setMatrixAt(i, this.tempObj.matrix);
+      });
+      this.polesInst.instanceMatrix.needsUpdate = true;
+      this.bulbsInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // 9. Update Villagers & Livestock baseline ground height
+    this.villagers.forEach((v) => {
+      v.baseY = this.dem.sampleElevation(v.lat, v.lng);
+    });
+    this.livestock.forEach((c) => {
+      c.baseY = this.dem.sampleElevation(c.lat, c.lng);
+    });
+
+    // 10. Re-snap Mapped Nagari Sky Beacons
+    this.rebuildBeacons();
+  }
+
   public syncRemotePilots(sessions: RemotePilotInput[]): void {
     const now = performance.now();
     const seen = new Set<string>();
@@ -1334,7 +1536,6 @@ export class MsfsDroneWorld {
           lastUpdateMs: now,
         });
       } else {
-        // Rebuild remote rig if remote pilot switched drone model
         if (existing.presetId !== s.presetId) {
           this.scene.remove(existing.rig.root);
           existing.rig.trails.forEach((tr) => this.scene.remove(tr.mesh));
@@ -1364,7 +1565,6 @@ export class MsfsDroneWorld {
       }
     });
 
-    // Remove departed pilots cleanly
     for (const [id, track] of this.remoteTracks.entries()) {
       if (!seen.has(id)) {
         this.scene.remove(track.rig.root);
@@ -1374,12 +1574,7 @@ export class MsfsDroneWorld {
     }
   }
 
-  private updateBladeTrails(
-    rig: DroneRig,
-    speedKmh: number,
-    angularRateDegS: number
-  ): void {
-    // Emit white blade-tip condensation vapor trails when fast (>70 km/j) or pulling sharp maneuvers!
+  private updateBladeTrails(rig: DroneRig, speedKmh: number, angularRateDegS: number): void {
     const speedStrength = Math.max(0, Math.min(1, (speedKmh - 62) / 48));
     const turnStrength = Math.max(0, Math.min(1, (angularRateDegS - 68) / 110));
     const trailAlpha = Math.max(speedStrength, turnStrength * 0.85) * 0.65;
@@ -1393,7 +1588,6 @@ export class MsfsDroneWorld {
       const mat = tr.mesh.material as THREE.ShaderMaterial;
       mat.uniforms.uOpacity.value = trailAlpha;
 
-      // Shift history buffer back
       for (let i = TRAIL_SEGMENTS - 1; i > 0; i--) {
         tr.history[i].copy(tr.history[i - 1]);
       }
@@ -1432,13 +1626,11 @@ export class MsfsDroneWorld {
       r.rotation.y += (idx === 0 || idx === 3 ? 1 : -1) * rpmRadS * dt;
     });
 
-    // Navigation tail strobe pulse (brighter at night!)
     const pulse = Math.sin(nowSec * 9.0) > 0.72 ? 1 : 0.15;
     const strobeBoost = 0.35 + nightFactor * 0.65;
     rig.strobeWhiteMat.color.setScalar(pulse * strobeBoost + 0.1);
 
-    // Automatic landing spotlight cone at dusk/night
-    rig.landingBeamMat.opacity = nightFactor > 0.25 ? (nightFactor - 0.25) * 0.36 : 0;
+    rig.landingBeamMat.opacity = nightFactor > 0.25 ? (nightFactor - 0.25) * 0.34 : 0;
     if (rig.landingSpotLight) {
       rig.landingSpotLight.intensity = nightFactor > 0.25 ? (nightFactor - 0.25) * 28 : 0;
     }
@@ -1455,10 +1647,6 @@ export class MsfsDroneWorld {
     if (prevTarget) prevTarget.dispose();
   }
 
-  /**
-   * Main per-frame update & render step (60 FPS target).
-   * Returns screen-projected floating badges for multiplayer pilots (and self in Chase/Orbit).
-   */
   public renderFrame(
     state: DroneState,
     cameraMode: CameraMode,
@@ -1470,20 +1658,27 @@ export class MsfsDroneWorld {
     const clampedDt = Math.min(0.05, Math.max(0.004, dt));
     this.elapsedSec += clampedDt;
 
-    // 1. Stream real Terrarium DEM & Esri Satellite Mosaic around current GPS
     this.dem.prefetchAround(state.lat, state.lng);
     this.satMosaic.updateAround(state.lat, state.lng);
 
     const droneXZ = latLngToLocalXZ(state.lat, state.lng, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
     const dronePos = new THREE.Vector3(droneXZ.x, state.altMsl, droneXZ.z);
 
-    // Rebuild power-warped MSFS terrain mesh if drone flew >180m or new real DEM tile landed
+    // Rebuild terrain whenever drone shifts >180m OR new real Terrarium DEM tiles arrive
     const shiftDist = Math.hypot(droneXZ.x - this.terrainCenterX, droneXZ.z - this.terrainCenterZ);
-    if (shiftDist > 180 || this.dem.revision !== this.lastDemRevision) {
+    const demChanged = this.dem.revision !== this.lastDemRevision;
+    if (shiftDist > 180 || demChanged) {
       this.rebuildTerrainAround(droneXZ.x, droneXZ.z);
     }
 
-    // 2. Update Atmospheric Scattering Sky Dome, Sunlight, Shadows, Night Lights & God Rays
+    // Re-snap EVERY 3D building, tree, Rumah Gadang, bridge, road, lamp & beacon whenever DEM updates!
+    if (
+      this.dem.revision !== this.lastObjectSnapRevision &&
+      performance.now() - this.lastObjectSnapMs > 220
+    ) {
+      this.reprojectWorldObjectsToTerrain();
+    }
+
     const sunVec = new THREE.Vector3(solar.sunDir.x, solar.sunDir.y, solar.sunDir.z).normalize();
     const moonVec = new THREE.Vector3(solar.moonDir.x, solar.moonDir.y, solar.moonDir.z).normalize();
 
@@ -1498,7 +1693,6 @@ export class MsfsDroneWorld {
 
     this.refreshPbrSkyEnv(solar);
 
-    // Real-time Terrain Shadow Occlusion at Drone Position (dims drone hull behind Singgalang/Ngarai cliffs & boosts God Rays!)
     const sunOcclusion = this.dem.computeSunOcclusion(
       state.lat,
       state.lng,
@@ -1511,10 +1705,9 @@ export class MsfsDroneWorld {
     this.sunLight.color.set(solar.sunColorHex);
     this.sunLight.intensity = solar.sunIntensity * droneSunFactor;
     this.hemiLight.color.set(solar.skyHorizonHex);
-    this.hemiLight.groundColor.set(solar.nightFactor > 0.6 ? "#0e1522" : "#254024");
+    this.hemiLight.groundColor.set(solar.nightFactor > 0.6 ? "#101829" : "#2b4d2a");
     this.hemiLight.intensity = solar.ambientIntensity;
 
-    // Terrain Shader Uniforms
     this.terrainMat.uniforms.uSunDir.value.copy(sunVec);
     this.terrainMat.uniforms.uSunColor.value.set(solar.sunColorHex);
     this.terrainMat.uniforms.uHorizonColor.value.set(solar.skyHorizonHex);
@@ -1525,11 +1718,10 @@ export class MsfsDroneWorld {
     this.terrainMat.uniforms.uGoldenFactor.value = solar.goldenHourFactor;
     this.terrainMat.uniforms.uTime.value = this.elapsedSec;
 
-    // Volumetric God Rays align toward sun & intensify dramatically during golden hour / cliff occlusion!
     const godRayStrength =
-      (solar.goldenHourFactor * 0.32 + sunOcclusion * 0.14 * (1 - solar.nightFactor)) *
+      (solar.goldenHourFactor * 0.3 + sunOcclusion * 0.14 * (1 - solar.nightFactor)) *
       (1 - solar.nightFactor * 0.92);
-    this.godRayMat.uniforms.uOpacity.value = Math.max(0, Math.min(0.42, godRayStrength));
+    this.godRayMat.uniforms.uOpacity.value = Math.max(0, Math.min(0.38, godRayStrength));
     this.godRayMat.uniforms.uColor.value.set(solar.sunColorHex);
     this.godRayMat.uniforms.uTime.value = this.elapsedSec;
     this.godRayGroup.visible = godRayStrength > 0.025;
@@ -1541,7 +1733,6 @@ export class MsfsDroneWorld {
       });
     }
 
-    // Automatic Night Lighting for Nagari Rumah Gadang, Houses, Street Lamps & Vehicles
     const nightGlow = solar.nightFactor;
     this.nightWindowMat.color.setRGB(
       0.18 + nightGlow * 0.82,
@@ -1554,7 +1745,6 @@ export class MsfsDroneWorld {
       0.2 + nightGlow * 0.18
     );
 
-    // 3. Position & Orient Player 3D Drone (full 6-DOF Euler YXZ supporting 360° Acro!)
     const yawRad = (-state.yawDeg * Math.PI) / 180;
     const pitchRad = (-state.pitchDeg * Math.PI) / 180;
     const rollRad = (-state.rollDeg * Math.PI) / 180;
@@ -1574,9 +1764,10 @@ export class MsfsDroneWorld {
     );
     this.updateBladeTrails(this.playerRig, state.speedKmh, state.angularRateDegS);
 
-    // Real Projected Drone Ground Shadow (shifts cleanly with sun angle & softens with AGL!)
-    const shadowShiftX = sunVec.y > 0.12 ? (-sunVec.x / Math.max(0.28, sunVec.y)) * Math.min(45, state.agl * 0.45) : 0;
-    const shadowShiftZ = sunVec.y > 0.12 ? (-sunVec.z / Math.max(0.28, sunVec.y)) * Math.min(45, state.agl * 0.45) : 0;
+    const shadowShiftX =
+      sunVec.y > 0.12 ? (-sunVec.x / Math.max(0.28, sunVec.y)) * Math.min(45, state.agl * 0.45) : 0;
+    const shadowShiftZ =
+      sunVec.y > 0.12 ? (-sunVec.z / Math.max(0.28, sunVec.y)) * Math.min(45, state.agl * 0.45) : 0;
     const shadowLL = localXZToLatLng(
       droneXZ.x + shadowShiftX,
       droneXZ.z + shadowShiftZ,
@@ -1590,27 +1781,19 @@ export class MsfsDroneWorld {
     this.shadowDecalMat.opacity =
       Math.max(0, 0.7 - state.agl * 0.008) * (1 - solar.nightFactor * 0.85) * droneSunFactor;
 
-    // 4. Animate Living Nagari Ecosystem (Vehicles, Villagers, Livestock & Birds!)
     this.animateLivingWorld(clampedDt, solar.nightFactor);
-
-    // 5. Interpolate & Render Multiplayer Remote 3D Drones
     this.updateRemoteDrones(clampedDt, solar.nightFactor);
-
-    // 6. Compute Active Camera Mode (1: FPV, 2: Third-Person Chase, 3: Top-Down 90° Survey, 4: Cinematic Orbit)
     this.updateCamera(dronePos, state, cameraMode, clampedDt);
 
-    // Keep sky dome locked on camera so horizon is infinite & seamless
     this.skyDome.position.copy(this.camera.position);
     this.terrainMat.uniforms.uCamWorldPos.value.copy(this.camera.position);
 
     this.renderer.render(this.scene, this.camera);
 
-    // 7. Project Floating Pilot Name & Registration ID Badges onto 2D screen coordinates
     return this.projectPilotLabels(dronePos, cameraMode, selfLabel);
   }
 
   private animateLivingWorld(dt: number, nightFactor: number): void {
-    // Vehicles moving smoothly along Nagari roads & Kelok 44
     if (this.vehicleInstanced && this.vehicleLightsInstanced) {
       this.vehicles.forEach((v, i) => {
         const spline = this.roadSplines[v.roadIdx];
@@ -1620,7 +1803,7 @@ export class MsfsDroneWorld {
         const tan = spline.getTangent(v.progress).multiplyScalar(v.dir);
         const heading = Math.atan2(tan.x, tan.z);
         const ll = localXZToLatLng(pos.x, pos.z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
-        const gy = this.dem.sampleElevation(ll.lat, ll.lng) + 0.55;
+        const gy = this.dem.sampleElevation(ll.lat, ll.lng) + 0.45;
 
         this.tempObj.position.set(pos.x, gy, pos.z);
         this.tempObj.rotation.set(0, heading, 0);
@@ -1628,9 +1811,12 @@ export class MsfsDroneWorld {
         this.tempObj.updateMatrix();
         this.vehicleInstanced?.setMatrixAt(i, this.tempObj.matrix);
 
-        // Headlights shine at night
         const lightScale = nightFactor > 0.25 ? 1 : 0.001;
-        this.tempObj.position.set(pos.x + Math.sin(heading) * 2.2, gy + 0.9, pos.z + Math.cos(heading) * 2.2);
+        this.tempObj.position.set(
+          pos.x + Math.sin(heading) * 2.2,
+          gy + 0.85,
+          pos.z + Math.cos(heading) * 2.2
+        );
         this.tempObj.scale.setScalar(lightScale);
         this.tempObj.updateMatrix();
         this.vehicleLightsInstanced?.setMatrixAt(i, this.tempObj.matrix);
@@ -1639,15 +1825,16 @@ export class MsfsDroneWorld {
       this.vehicleLightsInstanced.instanceMatrix.needsUpdate = true;
     }
 
-    // Villagers & farmers gently active around sawah & Pasar Pakan Sinayan
     if (this.villagerInstanced) {
-      const dayScale = nightFactor > 0.78 ? 0.01 : 1; // Residents return indoors at late night
+      const dayScale = nightFactor > 0.78 ? 0.01 : 1;
       this.villagers.forEach((p, i) => {
         const t = this.elapsedSec * 0.45 + p.phase;
         const x = p.x + Math.cos(t) * p.radius;
         const z = p.z + Math.sin(t * 0.85) * p.radius;
-        const bob = Math.abs(Math.sin(t * 5.0)) * 0.16;
-        this.tempObj.position.set(x, p.baseY + bob, z);
+        const ll = localXZToLatLng(x, z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+        const gy = this.dem.sampleElevation(ll.lat, ll.lng);
+        const bob = Math.abs(Math.sin(t * 5.0)) * 0.14;
+        this.tempObj.position.set(x, gy + bob, z);
         this.tempObj.rotation.set(0, -t, 0);
         this.tempObj.scale.setScalar(dayScale);
         this.tempObj.updateMatrix();
@@ -1656,13 +1843,14 @@ export class MsfsDroneWorld {
       this.villagerInstanced.instanceMatrix.needsUpdate = true;
     }
 
-    // Grazing buffalo / cattle
     if (this.livestockInstanced) {
       this.livestock.forEach((c, i) => {
         const t = this.elapsedSec * 0.12 + c.phase;
         const x = c.x + Math.cos(t) * c.radius;
         const z = c.z + Math.sin(t) * c.radius;
-        this.tempObj.position.set(x, c.baseY, z);
+        const ll = localXZToLatLng(x, z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
+        const gy = this.dem.sampleElevation(ll.lat, ll.lng);
+        this.tempObj.position.set(x, gy, z);
         this.tempObj.rotation.set(0, -t + Math.PI * 0.5, 0);
         this.tempObj.scale.setScalar(1);
         this.tempObj.updateMatrix();
@@ -1671,7 +1859,6 @@ export class MsfsDroneWorld {
       this.livestockInstanced.instanceMatrix.needsUpdate = true;
     }
 
-    // Soaring tropical birds circling Ngarai Sianok & Nagari skies (active daytime)
     if (this.birdInstanced) {
       const birdScale = nightFactor > 0.65 ? 0.01 : 1.0;
       this.birds.forEach((b, i) => {
@@ -1694,14 +1881,12 @@ export class MsfsDroneWorld {
   private updateRemoteDrones(dt: number, nightFactor: number): void {
     const smoothLerp = 1 - Math.exp(-5.5 * dt);
     for (const track of this.remoteTracks.values()) {
-      // Smooth dead-reckoning + exponential interpolation between 800ms polls
       const ageSec = Math.min(1.0, (performance.now() - track.lastUpdateMs) / 1000);
       const predicted = this.tempVec
         .copy(track.targetPos)
         .addScaledVector(track.velVec, ageSec * 0.35);
       track.curPos.lerp(predicted, smoothLerp);
 
-      // Shortest-angle yaw interpolation
       let dYaw = ((track.targetYaw - track.curYaw + 540) % 360) - 180;
       if (!Number.isFinite(dYaw)) dYaw = 0;
       track.curYaw = (track.curYaw + dYaw * smoothLerp + 360) % 360;
@@ -1739,13 +1924,11 @@ export class MsfsDroneWorld {
     const gimbalRad = (state.gimbalDeg * Math.PI) / 180;
 
     if (mode === "fpv") {
-      // Pure First-Person View on drone nose with full 360° Acro pitch/roll!
       const noseOffset = new THREE.Vector3(0, 0.12, -0.75).applyQuaternion(
         this.playerRig.root.quaternion
       );
       this.camera.position.copy(dronePos).add(noseOffset);
       this.camera.quaternion.copy(this.playerRig.root.quaternion);
-      // Apply gimbal pitch tilt cleanly in camera local frame
       const gimbalQ = new THREE.Quaternion().setFromAxisAngle(
         new THREE.Vector3(1, 0, 0),
         gimbalRad * 0.85
@@ -1757,15 +1940,10 @@ export class MsfsDroneWorld {
     }
 
     if (mode === "top-down") {
-      // Gimbal Top-Down Survey (90° vertical nadir view for Nagari & UMKM mapping!)
       const desiredPos = new THREE.Vector3(dronePos.x, dronePos.y + 42, dronePos.z);
-      if (!this.camInitialized) {
-        this.smoothCamPos.copy(desiredPos);
-      } else {
-        this.smoothCamPos.lerp(desiredPos, 1 - Math.exp(-9 * dt));
-      }
+      if (!this.camInitialized) this.smoothCamPos.copy(desiredPos);
+      else this.smoothCamPos.lerp(desiredPos, 1 - Math.exp(-9 * dt));
       this.camera.position.copy(this.smoothCamPos);
-      // Orient camera straight down with heading aligned to North/drone yaw
       this.camera.up.set(fwd.x, 0, fwd.z);
       this.camera.lookAt(dronePos.x, dronePos.y - 60, dronePos.z);
       this.camera.up.set(0, 1, 0);
@@ -1774,7 +1952,6 @@ export class MsfsDroneWorld {
     }
 
     if (mode === "orbit") {
-      // Cinematic Orbit Cam gently revolving 360° around the flying drone
       this.orbitAngleRad += 0.34 * dt;
       const orbitDist = 13.5;
       const orbitHeight = 4.6 + Math.sin(this.orbitAngleRad * 0.7) * 1.4;
@@ -1783,7 +1960,6 @@ export class MsfsDroneWorld {
         dronePos.y + orbitHeight,
         dronePos.z + Math.cos(this.orbitAngleRad) * orbitDist
       );
-      // Keep orbit camera safely above terrain
       const camLL = localXZToLatLng(desiredPos.x, desiredPos.z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
       const camGround = this.dem.sampleElevation(camLL.lat, camLL.lng) + 2.5;
       if (desiredPos.y < camGround) desiredPos.y = camGround;
@@ -1802,7 +1978,6 @@ export class MsfsDroneWorld {
       return;
     }
 
-    // Default: Third-Person Chase Cam with silky spring damping behind & above drone
     const speedPull = Math.min(4.2, (state.speedKmh / 110) * 4.2);
     const chaseDist = 8.4 + speedPull;
     const chaseHeight = 3.2 - Math.sin(gimbalRad) * 1.6;
@@ -1812,7 +1987,6 @@ export class MsfsDroneWorld {
       dronePos.z - fwd.z * chaseDist
     );
 
-    // Prevent chase camera from dipping below steep hillside behind drone
     const camLL = localXZToLatLng(desiredPos.x, desiredPos.z, DEFAULT_ORIGIN_LAT, DEFAULT_ORIGIN_LNG);
     const camGround = this.dem.sampleElevation(camLL.lat, camLL.lng) + 2.2;
     if (desiredPos.y < camGround) desiredPos.y = camGround;
@@ -1829,10 +2003,8 @@ export class MsfsDroneWorld {
       this.smoothLookAt.copy(desiredLook);
       this.camInitialized = true;
     } else {
-      const posAlpha = 1 - Math.exp(-8.5 * dt);
-      const lookAlpha = 1 - Math.exp(-11 * dt);
-      this.smoothCamPos.lerp(desiredPos, posAlpha);
-      this.smoothLookAt.lerp(desiredLook, lookAlpha);
+      this.smoothCamPos.lerp(desiredPos, 1 - Math.exp(-8.5 * dt));
+      this.smoothLookAt.lerp(desiredLook, 1 - Math.exp(-11 * dt));
     }
 
     this.camera.up.set(0, 1, 0);
@@ -1859,10 +2031,8 @@ export class MsfsDroneWorld {
       return { x: sx, y: sy };
     };
 
-    // Own pilot floating tag above own 3D drone in Chase / Orbit views
     if (cameraMode === "third-person" || cameraMode === "orbit") {
-      const selfAnchor = new THREE.Vector3(dronePos.x, dronePos.y + 1.55, dronePos.z);
-      const pt = projectWorldPoint(selfAnchor);
+      const pt = projectWorldPoint(new THREE.Vector3(dronePos.x, dronePos.y + 1.55, dronePos.z));
       if (pt) {
         labels.push({
           id: selfLabel.sessionId,
@@ -1877,11 +2047,11 @@ export class MsfsDroneWorld {
       }
     }
 
-    // Multiplayer remote pilot floating tags
     for (const track of this.remoteTracks.values()) {
       const dist = track.curPos.distanceTo(dronePos);
-      const anchor = new THREE.Vector3(track.curPos.x, track.curPos.y + 2.4, track.curPos.z);
-      const pt = projectWorldPoint(anchor);
+      const pt = projectWorldPoint(
+        new THREE.Vector3(track.curPos.x, track.curPos.y + 2.4, track.curPos.z)
+      );
       if (pt) {
         labels.push({
           id: track.id,

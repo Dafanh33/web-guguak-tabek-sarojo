@@ -431,8 +431,8 @@ export class TerrariumDemEngine {
 export class SatelliteMosaicEngine {
   public readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D | null;
-  private zoom = 13;
-  private gridRadius = 2; // 4x4 tiles = 1024x1024 px covering ~19.5 km x 19.5 km!
+  private zoom = 14;
+  private gridRadius = 2; // 4x4 tiles at z14 = 1024x1024 px crisp ~9.7 km x 9.7 km aerial imagery!
   private centerTx = -1;
   private centerTy = -1;
   public bounds = { minLat: -0.4, maxLat: -0.2, minLng: 100.2, maxLng: 100.5 };

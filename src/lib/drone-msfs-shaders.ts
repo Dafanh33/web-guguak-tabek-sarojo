@@ -177,9 +177,9 @@ export function createMsfsTerrainMaterial(
         vec4 wp = modelMatrix * vec4(position, 1.0);
         float dist = length(wp.xyz - uCamWorldPos);
 
-        // Subtle fBm micro-displacement that fades cleanly at distance (zero vertex swimming, silky MSFS relief)
-        float microMask = (1.0 - smoothstep(180.0, 2600.0, dist)) * smoothstep(468.0, 480.0, wp.y);
-        float microDisp = (noiseV(wp.xz * 0.014) - 0.5) * 2.4 * microMask;
+        // Ultra-gentle fBm micro-displacement (±0.22m) so terrain stays 100% locked with grounded buildings & roads
+        float microMask = (1.0 - smoothstep(160.0, 2200.0, dist)) * smoothstep(468.0, 480.0, wp.y);
+        float microDisp = (noiseV(wp.xz * 0.016) - 0.5) * 0.45 * microMask;
         wp.y += microDisp;
 
         vWorldPos = wp.xyz;
@@ -356,9 +356,9 @@ export function createMsfsTerrainMaterial(
               smoothstep(0.02, 0.10, su) * (1.0 - smoothstep(0.90, 0.98, su)) *
               smoothstep(0.02, 0.10, sv) * (1.0 - smoothstep(0.90, 0.98, sv));
             vec3 satSample = texture2D(uSatelliteMap, vec2(su, 1.0 - sv)).rgb;
-            // Keep rich natural saturation & blend smoothly with procedural micro-detail up close
-            float satWeight = mix(0.26, 0.62, smoothstep(85.0, 680.0, vDist)) * edgeMask * (1.0 - cliffMask * 0.65);
-            baseAlbedo = mix(baseAlbedo, satSample * (0.88 + 0.24 * fineNoise), satWeight);
+            // Rich real satellite ortho fusion at mid/high altitude, smooth procedural grass/rock micro-detail close up
+            float satWeight = mix(0.42, 0.78, smoothstep(55.0, 480.0, vDist)) * edgeMask * (1.0 - cliffMask * 0.55);
+            baseAlbedo = mix(baseAlbedo, satSample * (0.90 + 0.20 * fineNoise), satWeight);
           }
         }
 
@@ -376,19 +376,22 @@ export function createMsfsTerrainMaterial(
           float r2 = vnoise(wUV2) - 0.5;
           vec3 waterN = normalize(vec3((r1 + r2) * 0.12, 1.0, (r1 - r2) * 0.12));
           float fresnel = pow(1.0 - max(dot(waterN, viewDir), 0.0), 4.0);
-          vec3 waterDeep = mix(vec3(0.04, 0.21, 0.24), vec3(0.02, 0.05, 0.10), uNightFactor);
+          vec3 waterDeep = mix(vec3(0.04, 0.21, 0.24), vec3(0.02, 0.05, 0.11), uNightFactor);
           vec3 skyRefl = mix(uHorizonColor, uSunColor, uGoldenFactor * 0.45);
           vec3 halfVec = normalize(sunDir + viewDir);
           float spec = pow(max(dot(waterN, halfVec), 0.0), 120.0) * (1.2 + uGoldenFactor * 1.4) * terrainShadow;
           litColor = mix(waterDeep, skyRefl, clamp(0.18 + fresnel * 0.72, 0.0, 0.92));
           litColor += uSunColor * spec * (1.0 - uNightFactor * 0.8);
         } else {
-          // Physical hemisphere + sunlit terrain shading with subtle golden-hour rim bounce
-          vec3 skyAmbient = mix(vec3(0.32, 0.44, 0.56), vec3(0.06, 0.09, 0.17), uNightFactor);
-          vec3 groundBounce = mix(vec3(0.18, 0.22, 0.14), vec3(0.03, 0.04, 0.06), uNightFactor);
+          // Physical hemisphere + sunlit terrain shading + soft cool moonlight on night mountain silhouettes
+          vec3 skyAmbient = mix(vec3(0.32, 0.44, 0.56), vec3(0.10, 0.15, 0.26), uNightFactor);
+          vec3 groundBounce = mix(vec3(0.18, 0.22, 0.14), vec3(0.04, 0.06, 0.10), uNightFactor);
           vec3 ambient = mix(groundBounce, skyAmbient, perturbedN.y * 0.5 + 0.5) * uAmbientIntensity;
           vec3 direct = uSunColor * uSunIntensity * (ndotl * 0.82 + wrapDiff * 0.18) * terrainShadow;
-          litColor = baseAlbedo * (ambient * 0.62 + direct * 0.78);
+          // Crisp nocturnal silver moonlight rim on Singgalang & Bukik Barisan contours
+          vec3 moonDir = normalize(vec3(-sunDir.x, max(0.32, -sunDir.y), -sunDir.z));
+          float moonLit = max(dot(perturbedN, moonDir), 0.0) * uNightFactor * 0.28;
+          litColor = baseAlbedo * (ambient * 0.65 + direct * 0.78 + vec3(0.55, 0.68, 0.92) * moonLit);
 
           // Soft specular sheen on wet terraced rice paddies
           if (vElevMsl < 1030.0 && slope < 0.14) {
@@ -398,12 +401,17 @@ export function createMsfsTerrainMaterial(
           }
         }
 
-        // Warm Nagari village & street light clusters glow naturally at night!
-        if (uNightFactor > 0.08 && !isWater && slope < 0.24 && vElevMsl > 830.0 && vElevMsl < 1180.0) {
-          float settleZone = smoothstep(0.46, 0.72, fbm(vWorldPos.xz * 0.00085 + vec2(2.1, -1.3)));
-          float lampDots = smoothstep(0.76, 0.92, vnoise(vWorldPos.xz * 0.055));
-          float warmGlow = settleZone * lampDots * uNightFactor;
-          litColor += vec3(1.0, 0.72, 0.30) * warmGlow * 1.15;
+        // Crisp pinpoint Nagari village & street light sparkles at night (MSFS night-city sparkle, zero yellow blobs!)
+        if (uNightFactor > 0.08 && !isWater && slope < 0.22 && vElevMsl > 835.0 && vElevMsl < 1160.0) {
+          float settleCluster = smoothstep(0.52, 0.74, fbm(vWorldPos.xz * 0.0011 + vec2(1.7, -0.9)));
+          vec2 cell = floor(vWorldPos.xz * 0.16); // ~6m residential lamp grid
+          vec2 local = fract(vWorldPos.xz * 0.16) - 0.5;
+          float rnd = hash2(cell);
+          float pin = smoothstep(0.24, 0.02, length(local)) * step(0.84, rnd);
+          // Subtle road ribbon amber pinpoints + faint warm residential bounce
+          float softBounce = settleCluster * 0.055 * uNightFactor;
+          float sharpLamp = settleCluster * pin * uNightFactor * (1.0 - smoothstep(2500.0, 9000.0, vDist));
+          litColor += vec3(1.0, 0.74, 0.32) * (sharpLamp * 0.95 + softBounce);
         }
 
         // Aerial Perspective (Rayleigh & Mie Scattering) -> Seamless Horizon Fade!

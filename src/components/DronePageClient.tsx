@@ -28,7 +28,7 @@ const DroneExplorer3D = dynamic(() => import("./DroneExplorer3D"), {
 const DroneSimulator3D = dynamic(() => import("./DroneSimulator3D"), {
   ssr: false,
   loading: () => (
-    <div className="fixed inset-0 z-[100] bg-[#0B0F0E] flex flex-col items-center justify-center text-amber-200 gap-2">
+    <div className="fixed inset-0 !m-0 z-[9999] bg-[#0B0F0E] flex flex-col items-center justify-center text-amber-200 gap-2">
       <div className="font-serif text-2xl font-bold">
         Memuat Simulator Penerbangan Drone 3D…
       </div>
